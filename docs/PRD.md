@@ -47,3 +47,50 @@ Three friends, Ada, Bola and Chidi, are planning New Year's Day.
    - it tries to call Ada's private owner service directly: refused, the service grant only opens the negotiation port.
 5. The agents agree: "Tarkwa Bay day trip, Jan 1, ₦32,000 each." The plan is written to the shared Box folder. Each person gets a private note in their own Box folder explaining why it fits them and what they gave up. Deepgram reads the result aloud.
 6. Bola asks "was anyone stretching to afford this?" Chidi requests an audit of Bola's agent: Fly forks Bola's sealed checkpoint into a fresh Sprite, the verifier inside it recomputes Bola's votes from her sealed constraints, prints PASS or FAIL, and the fork is deleted. Nothing else leaves.
+
+## 5. Features
+
+### 5.1 Must have (core)
+
+| # | Feature | Notes |
+|---|---|---|
+| F1 | One agent per person, each on its own Sprite | Three Sprites in the demo (free plan limit is 3) |
+| F2 | Private owner page | Owner states constraints by text or voice; agent shows parsed constraints to confirm; owner can edit until sealed |
+| F3 | Constraint parser | LLM turns free text into structured constraints (budget, dates, dealbreaker tags, preference weights); code validates it; owner confirms |
+| F4 | Sealing | Each agent publishes `sha256(salt + canonical constraints)` and takes a Sprite checkpoint |
+| F5 | Shared catalog search | Plans (title, place, date, cost per person, tags) searched by meaning in Pinecone; agents suggest plans by id |
+| F6 | Secret shared "all yes" vote | Additive secret sharing over a prime field. Each agent shares `(1 - ok) * r` with random nonzero `r`; the sum is zero only if everyone said yes, and reveals nothing else |
+| F7 | Secret shared preference sum | Over plans everyone can do, the agents sum their scores the same way, so the group sees the total, not who liked what |
+| F8 | Agent chat with release guard | Agents chat in natural language. Every outgoing message passes a deterministic guard (private numbers within a margin, private dates, secret words, number words) before it leaves |
+| F9 | Chat model never sees secrets | Enforced by code structure and checked in tests |
+| F10 | Leak accounting | Each agent tracks what the public results reveal about the group minimum budget and abstains when an answer would narrow it past the owner's privacy floor; it also spots price probes (same plan at many prices) |
+| F11 | Agreement and approval | Best plan everyone can do wins by total score, then lowest cost. Owners can confirm or veto from their page |
+| F12 | Shared window | Public page: three snow globes, the public transcript, votes as "everyone / not everyone", guard blocks, attack board |
+| F13 | Nosy mode | Switch one agent into an attacker that runs the five attacks in section 4 and records each real error |
+
+### 5.2 Showcase (uses what the hackathon gives us)
+
+| # | Feature | Hack-mas or Sprites feature shown |
+|---|---|---|
+| S1 | Voice constraints and spoken result | Deepgram connector: speech to text and text to speech |
+| S2 | Shared plan in Box, private notes in each owner's own Box folder | Box connector, with endpoint allow lists so each Sprite can only touch its own folder plus the shared one |
+| S3 | Catalog and "ask why" memory | Pinecone connector: catalog search, and the public transcript stored so anyone can ask "why not Lagos?" later |
+| S4 | Language model through the gateway | Gemini or OpenRouter connector, no key on any Sprite |
+| S5 | Agents reach each other only on the `peer` service | Sprite service grants by label |
+| S6 | Nothing leaves except to allowed hosts | Sprite egress policy, enforced by the host, shown blocking the attacker |
+| S7 | Sealing and audit by fork | Checkpoints and forks: the audit runs inside a fork of the sealed checkpoint and returns only PASS or FAIL |
+| S8 | Take it back | Owner can rewind their own agent to before they said something (restore) |
+| S9 | Decide by Friday | Automation wakes the agents each morning until the deadline, reruns the vote with new catalog entries and new constraints, then sleeps |
+| S10 | Wake on request | Agents sleep between rounds; the window shows each Sprite's wake time |
+
+### 5.3 Nice to have
+
+- Invite by email (AgentMail connector) so a friend gets a link to set up their own agent.
+- More than one kind of decision (group gift, flat chores) from the same engine.
+- A replay page that plays a recorded real run when the Sprites are asleep or out of credit.
+
+### 5.4 Out of scope
+
+- Protection against two agents colluding to pool their shares (the secret sharing is honest but curious with no collusion; we say so on the page).
+- Real money movement.
+- Hiding the agreed plan itself or the number of people.
