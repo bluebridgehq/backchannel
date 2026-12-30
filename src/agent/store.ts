@@ -1,7 +1,7 @@
 /** Public log (the same on every agent) and the private vote log (only this agent). */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Event, Plan } from "../shared/types.ts";
+import type { Event, Slot } from "../shared/types.ts";
 
 export type VoteRecord = {
   session: string;
@@ -45,19 +45,20 @@ export function publicState(events: Event[]) {
   let people: string[] = [];
   let convener = "";
   const commitments: Record<string, string> = {};
-  const plans = new Map<string, Plan>();
-  const outcomes: { plan: Plan; everyone: boolean }[] = [];
+  let companies: Record<string, string> = {};
+  const slots = new Map<string, Slot>();
+  const outcomes: { slot: Slot; everyone: boolean }[] = [];
   const shareHashes: Record<string, Record<string, Record<string, string>>> = {};
-  let decision: Plan | null = null;
+  let decision: Slot | null = null;
   for (const e of events) {
     if (e.kind === "session") {
-      session = e.session; goal = e.goal; people = e.people; convener = e.convener;
+      session = e.session; goal = e.goal; people = e.people; convener = e.convener; companies = e.companies ?? {};
     }
     if (e.kind === "seal") commitments[e.from] = e.commitment;
-    if (e.kind === "candidates") for (const p of e.plans) plans.set(p.id, p);
-    if (e.kind === "vote" && e.phase === "A" && e.everyone) e.ids.forEach((id, i) => outcomes.push({ plan: plans.get(id)!, everyone: e.everyone![i] }));
+    if (e.kind === "candidates") for (const s of e.slots) slots.set(s.id, s);
+    if (e.kind === "vote" && e.phase === "A" && e.everyone) e.ids.forEach((id, i) => outcomes.push({ slot: slots.get(id)!, everyone: e.everyone![i] }));
     if (e.kind === "vote") shareHashes[e.round] = e.hashes;
-    if (e.kind === "decision") decision = e.plan;
+    if (e.kind === "decision") decision = e.slot;
   }
-  return { session, goal, people, convener, commitments, plans, outcomes, shareHashes, decision };
+  return { session, goal, people, convener, companies, commitments, slots, outcomes, shareHashes, decision };
 }

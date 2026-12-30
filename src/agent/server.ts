@@ -6,9 +6,9 @@ import { openStore, publicState } from "./store.ts";
 import { platformFromEnv } from "./platform.ts";
 import { makeClients } from "./connectors.ts";
 import { createAgent, HttpError, voteText } from "./protocol.ts";
-import { parseConstraints } from "./parser.ts";
+import { DEFAULTS, parseConstraints, parseIcs } from "./parser.ts";
 import { check } from "./guard.ts";
-import { naira } from "../shared/catalog.ts";
+import { local } from "../shared/slots.ts";
 import type { Constraints, Event } from "../shared/types.ts";
 
 const env = process.env;
@@ -21,16 +21,17 @@ const store = openStore(data);
 const clients = makeClients(pf, env);
 const agent = createAgent({ name, people, pf, vault, store, clients, env });
 const web = resolve(import.meta.dirname, "../web");
+const BOOT = `${process.pid}-${Date.now().toString(36)}`;
 
-const DEFAULT_GOAL = "New Year's Day out in Lagos with friends, beach or food or something fun";
+const DEFAULT_GOAL = env.BC_GOAL ?? "Partnership kickoff, 60 minutes, week of 4 January";
 
-/** Runs a scheduled plan once it is due. A Sprites automation wakes the Sprite and calls this. */
+/** Starts a scheduled booking once it is due. A Sprites automation wakes the Sprite and calls this. */
 function tick(): boolean {
   const s = vault.get().schedule;
   if (!s || Date.now() < s.at || agent.isRunning() || !vault.get().constraints) return false;
   vault.update({ schedule: undefined });
-  vault.note("It was time, so your agent started planning by itself.");
-  agent.runSession(s.goal).catch((e) => agent.publish({ kind: "status", from: name, text: `Planning stopped: ${(e as Error).message}`, at: Date.now() }));
+  vault.note("It was time, so your assistant started booking the meeting by itself.");
+  agent.runSession(s.goal).catch((e) => agent.publish({ kind: "status", from: name, text: `Booking stopped: ${(e as Error).message}`, at: Date.now() }));
   return true;
 }
 if (!agent.isFork()) setInterval(tick, Number(env.BC_TICK_MS ?? 15000)).unref();
@@ -71,7 +72,7 @@ const peerServer = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     const b = await body<Record<string, unknown>>(req);
     const route = url.pathname.replace(/^\/peer\//, "");
-    if (url.pathname === "/healthz") return send(res, 200, { ok: true });
+    if (url.pathname === "/healthz") return send(res, 200, { ok: true, boot: BOOT });
     const handlers = agent.peer as unknown as Record<string, (b: unknown) => unknown>;
     if (!(route in handlers) || req.method !== "POST") return send(res, 404, { error: "no such peer route" });
     send(res, 200, await handlers[route](b));
@@ -131,8 +132,8 @@ const httpServer = createServer(async (req, res) => {
       if (!existsSync(f)) {
         const st = publicState(store.events());
         if (!st.decision) return send(res, 404, { error: "nothing decided yet" });
-        const d = st.decision;
-        const spoken = await clients.speak(`The agents agreed. ${d.title}, on ${new Date(d.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. ${d.cost.toLocaleString("en-NG")} naira each. Nobody knows whose limit shaped it.`);
+        const when = new Date(st.decision.start).toLocaleString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+        const spoken = await clients.speak(`The assistants agreed. ${st.goal}: ${when}, UTC. No calendar left its owner, and nobody knows whose week shaped the choice.`);
         writeFileSync(f, spoken.bytes);
         writeFileSync(f + ".type", spoken.mime);
       }
@@ -147,10 +148,10 @@ const httpServer = createServer(async (req, res) => {
         hits = await clients.pineconeSearch("memory", q, 6);
       } catch {}
       const events = store.events();
-      const facts = hits.length ? hits.map((h) => String(h.fields.text)) : events.filter((e) => e.kind === "vote").map((e) => voteText(e, publicState(events).plans));
+      const facts = hits.length ? hits.map((h) => String(h.fields.text)) : events.filter((e) => e.kind === "vote").map((e) => voteText(e, publicState(events).slots));
       const answer = await clients.chat(
         [
-          { role: "system", content: "Answer a question about how a group of agents chose a plan, using only the public records given. Say plainly when the records cannot tell, and never guess anyone's budget, dates or reasons. Two sentences at most." },
+          { role: "system", content: "Answer a question about how a group of scheduling assistants chose a meeting slot, using only the public records given. Say plainly when the records cannot tell, and never guess anyone's calendar, availability or reasons. Two sentences at most." },
           { role: "user", content: `Records:\n${facts.join("\n")}\n\nQuestion: ${q}` },
         ],
         { temperature: 0.2 },
@@ -165,10 +166,11 @@ const httpServer = createServer(async (req, res) => {
       const route = p.slice(11);
       const v = vault.get();
       if (route === "state") {
-        const known = publicState(store.events()).plans;
+        const known = publicState(store.events()).slots;
+        const tz = v.constraints?.timezone ?? "UTC";
         const titleOf = (id: string) => {
-          const p = known.get(id);
-          return p ? `${p.title} (${naira(p.cost)}, ${p.date.slice(5)})` : id;
+          const s = known.get(id);
+          return s ? `${local(s.start, tz).label}${s.custom ? " (offered by " + s.by + ")" : ""}` : id;
         };
         let checkpoints: string[] = [];
         if (pf.kind === "local") {
@@ -196,21 +198,38 @@ const httpServer = createServer(async (req, res) => {
       }
       if (route === "say" && req.method === "POST") {
         const b = await body<{ text: string }>(req);
-        const r = await parseConstraints(b.text ?? "", clients.chat);
+        const r = await parseConstraints(b.text ?? "", clients.chat, v.constraints ?? DEFAULTS);
         return send(res, 200, r);
+      }
+      if (route === "calendar" && req.method === "POST") {
+        // The calendar export lives in the owner's own Box folder; only their connector can read it.
+        const b = await body<{ ics?: string; timezone?: string }>(req);
+        const tz = b.timezone ?? v.constraints?.timezone ?? "UTC";
+        let ics = b.ics ?? "";
+        let from = "pasted";
+        if (!ics) {
+          const files = await clients.boxList(env.BC_BOX_PRIVATE ?? "");
+          const f = files.find((x) => x.name.toLowerCase().endsWith(".ics"));
+          if (!f) return send(res, 404, { error: "no .ics file in your Box folder yet" });
+          ics = await clients.boxRead(f.id);
+          from = `Box: ${f.name}`;
+        }
+        const busy = parseIcs(ics, tz);
+        return send(res, 200, { busy, from });
       }
       if (route === "voice" && req.method === "POST") {
         const audio = await body<Buffer>(req);
         const text = await clients.listen(audio, String(req.headers["content-type"] ?? "audio/webm"), url.searchParams.get("hint") ?? undefined);
-        const r = await parseConstraints(text, clients.chat);
+        const r = await parseConstraints(text, clients.chat, v.constraints ?? DEFAULTS);
         return send(res, 200, { transcript: text, ...r });
       }
       if (route === "confirm" && req.method === "POST") {
         const b = await body<{ constraints: Constraints; persona?: string }>(req);
-        if (publicState(store.events()).session && agent.isRunning()) return send(res, 409, { error: "sealed until this plan is done" });
+        if (publicState(store.events()).session && agent.isRunning()) return send(res, 409, { error: "sealed until this meeting is booked" });
         if (pf.kind === "local" && v.constraints) await pf.checkpoint(`before-edit-${Date.now().toString(36)}`).catch(() => undefined);
         vault.update({ constraints: b.constraints, persona: b.persona ?? v.persona });
-        vault.note(`You told your agent: at most ${naira(b.constraints.budget)}, free on ${b.constraints.dates.join(", ") || "no listed day"}${b.constraints.avoidTags.length ? ", no " + b.constraints.avoidTags.join(", ") : ""}.`);
+        const c = b.constraints;
+        vault.note(`You told your assistant: ${c.workStart}:00 to ${c.workEnd}:00 ${c.timezone}, ${c.busy.length} calendar entries${c.avoidDays.length ? ", never on " + c.avoidDays.join(", ") : ""}, at most ${c.maxAnswers} answers per meeting.`);
         return send(res, 200, { ok: true });
       }
       if (route === "settings" && req.method === "POST") {
@@ -227,13 +246,13 @@ const httpServer = createServer(async (req, res) => {
       if (route === "start" && req.method === "POST") {
         const b = await body<{ goal?: string }>(req);
         const goal = b.goal?.trim() || DEFAULT_GOAL;
-        agent.runSession(goal).catch((e) => agent.publish({ kind: "status", from: name, text: `Planning stopped: ${(e as Error).message}`, at: Date.now() }));
+        agent.runSession(goal).catch((e) => agent.publish({ kind: "status", from: name, text: `Booking stopped: ${(e as Error).message}`, at: Date.now() }));
         return send(res, 202, { ok: true });
       }
       if (route === "schedule" && req.method === "POST") {
         const b = await body<{ goal?: string; at?: number | null }>(req);
         vault.update({ schedule: b.at ? { goal: b.goal?.trim() || DEFAULT_GOAL, at: b.at } : undefined });
-        if (b.at) vault.note(`Your agent will start planning by itself at ${new Date(b.at).toLocaleString("en-GB")}.`);
+        if (b.at) vault.note(`Your assistant will start booking by itself at ${new Date(b.at).toLocaleString("en-GB")}.`);
         return send(res, 200, { ok: true });
       }
       if (route === "tick" && req.method === "POST") return send(res, 200, { started: tick() });
