@@ -72,3 +72,17 @@ test("no secret appears anywhere in public", async () => {
   const text = publicText(await events());
   for (const re of SECRET_PATTERNS) assert.ok(!re.test(text), `public text matched ${re}`);
 });
+
+test("the chatting model never saw a secret", async () => {
+  const chatPrompts = prompts.filter((m) => !m[0].content.startsWith("Extract"));
+  assert.ok(chatPrompts.length >= 6, `saw ${chatPrompts.length} prompts`);
+  for (const m of chatPrompts) {
+    const all = m.map((x) => x.content).join("\n");
+    for (const re of SECRET_PATTERNS) assert.ok(!re.test(all), `prompt matched ${re}:\n${all.slice(0, 400)}`);
+  }
+});
+
+test("talker cannot import the vault", () => {
+  const src = readFileSync(new URL("../src/agent/talker.ts", import.meta.url), "utf8");
+  assert.ok(!/from\s+["'].*vault/.test(src));
+});
