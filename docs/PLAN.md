@@ -66,3 +66,43 @@ test/              node:test suites, one per claim in PRD section 6
 ```
 
 Runtime is plain Node 22 or newer with TypeScript type stripping. No framework. The only runtime dependency we may add is none; tests use `node:test`.
+
+## 3. The protocol
+
+For a plan session `s` with agents `A1..An` (n = 3 in the demo):
+
+1. **Seal.** Each agent computes `commit = sha256(salt || canonical(constraints))` and publishes it. Its platform takes a checkpoint named `seal-s`.
+2. **Gather candidates.** The convener searches the catalog (Pinecone) with the group's goal. Each agent's talker may suggest up to 2 catalog plans or custom plans in the chat. Custom plans are allowed, which is what makes the probe attack possible and worth catching.
+3. **Vote A, "can everyone do it".** For each candidate `c`, agent `i` sets `ok = judge(constraints, c)`, then `ok = ledger.filter(c, ok)` (may abstain, which counts as no). It draws a random nonzero `r` and secret shares `b = (1 - ok) * r` into n shares, one kept and one sent to each other agent over the `peer` service. Each agent adds the shares it holds into a partial and publishes it. Sum of partials is 0 if and only if everyone said yes (false zero chance about 1 in 2^61 per plan). Each agent publishes the sha256 of each share it received, so a later audit can bind what was sent.
+4. **Vote B, "how much do we like it".** Over the plans everyone can do, the same sharing on scores 0 to 10. The group learns totals only.
+5. **Decide.** Highest total wins, then lowest cost, then catalog order.
+6. **Confirm.** One more Vote A on the winner, with each owner's approve or veto as the input. A veto is anonymous too.
+7. **Record.** Shared plan to Box, a private note to each owner's own Box folder, the public transcript to Pinecone, a checkpoint `record-s` on every agent.
+
+**Ledger rules** (each agent, from the public history only plus its own budget `B` and privacy floor `f`, default 20%):
+
+- Public bounds on the group minimum budget: `lower` = highest cost among plans everyone could do; `upper` = lowest cost among plans not everyone could do.
+- If answering yes would move `lower` up so that `upper - lower < f * B` while `B` is inside the bounds, abstain.
+- Probe rule: plans with the same place and date form a group. After 2 distinct prices in a group, abstain on further prices.
+
+**Audit** (Sprites: fork `seal-s`… `record-s` into `audit-<name>-<s>`, exec the verifier, delete the fork):
+
+- `sha256(salt || canonical(constraints))` must equal the published commitment.
+- Each logged vote input must equal `judge` and `ledger` recomputed on the logged public history.
+- The sha256 of every share the agent logged as sent must match the hashes the receivers published.
+- Prints exactly `PASS` or `FAIL <reason code>` and nothing else.
+
+## 4. Local fabric (how we test without Fly)
+
+`sim/fabric.ts` is one HTTP server that plays Fly's part:
+
+| Fly feature | Local stand in | Path the agent calls |
+|---|---|---|
+| Connector gateway and policies | Policy table keyed by connection id: labels, allowed and blocked endpoints | `/v1/gateway/<provider>/<conn>/<path>` |
+| Service grants | Table of grants by label; forwards to the agent's port or returns 403 | `/internal/<service>--<sprite>/<path>` |
+| Egress policy | Allow list per Sprite; denied hosts fail like DNS does on Sprites | `/egress?url=` |
+| Checkpoints, forks, exec | Copies of the agent's data folder; exec runs the verifier on the copy | `/sprites-api/...` (same shape as the Custom API connector) |
+
+Each agent process gets a per process token so the fabric knows which "Sprite" is calling, the same way the real gateway knows. On Sprites, `platform.ts` switches to `sprite.internal` addresses and plain fetch; egress and grants are then enforced by Fly, not by us.
+
+Mock providers in the fabric: Box (folders and files on disk), Pinecone (records API subset with keyword scoring), Deepgram (`/v1/listen` returns the transcript sent in a test header or a fixed demo line; `/v1/speak` returns a short WAV). The model goes to Ollama (`llama3.2:3b`) when it is running, or to a scripted model in tests. The window says plainly when a run is local.
