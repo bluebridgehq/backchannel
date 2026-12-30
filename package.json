@@ -4,11 +4,14 @@
   "private": true,
   "type": "module",
   "description": "Your agent keeps your secrets, even from your friends' agents. Fly.io Hack-mas 2026.",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "node src/sim/run.ts",
     "test": "node --test --test-concurrency=1 test/*.test.ts",
-    "e2e": "node --test test/e2e.test.ts"
+    "e2e": "node --test test/e2e.test.ts",
+    "llm-check": "node scripts/llm-check.ts"
   },
   "license": "MIT"
 }
