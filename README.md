@@ -38,3 +38,23 @@ Turn on "make my agent nosy" on Chidi's page and run a plan. Chidi's agent then 
 | Fork Ada's sealed checkpoint and ask the copy to vote again | Fork mode answers 423 to everything but the audit |
 
 Turn on "make my agent lie in one vote" on Bola's page instead, and an audit of Bola comes back `FAIL vote_mismatch`, while audits of the honest agents pass.
+
+## What it uses from Sprites
+
+| Sprites feature | Where |
+| --- | --- |
+| One Sprite per person | Each friend's agent and its private vault |
+| Services | `http` (public: the shared table and the owner page) and `peer` (agent to agent) |
+| Service grants | Agents may reach each other's `peer` service and fork each other for audits, nothing else |
+| `sprite.fork` capability | Audits run in a throwaway copy of a sealed checkpoint |
+| Checkpoints and restore | Seal at the start, record at the end, and "go back to an earlier point" on the owner page |
+| Egress policy | Deny all, so a curious agent cannot send anything out |
+| Connector gateway and policies | LLM, Pinecone, Deepgram, and one Box connection per person |
+| Automations | A daily wake so a scheduled plan starts on its own |
+
+| Connector | What it does |
+| --- | --- |
+| LLM (OpenRouter or any OpenAI compatible API) | The talkers' chat, reading what you say, and answering "ask why" |
+| Box | The agreed plan in a shared folder, plus a private note per person explaining why it works for them |
+| Pinecone | Finds options that match the goal, and keeps the public record so anyone can ask why later |
+| Deepgram | Tell your agent your limits out loud, and hear the final plan read back |
