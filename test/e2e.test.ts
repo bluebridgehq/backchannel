@@ -192,3 +192,22 @@ test("a scheduled plan starts by itself when it is due", async () => {
   assert.ok(s && s.kind === "session" && s.goal === "A scheduled day out" && s !== before);
   assert.equal((await owner("ada", "state")).body.schedule, null);
 });
+
+test("take it back: rewind to the saved point before an edit", async () => {
+  await owner("bola", "confirm", { constraints: { ...SEED.bola.constraints, budget: 99000 } });
+  assert.equal((await owner("bola", "state")).body.constraints.budget, 99000);
+  const cps: string[] = (await owner("bola", "state")).body.checkpoints;
+  const back = cps.filter((c) => c.startsWith("before-edit-")).sort().at(-1)!;
+  assert.ok(back, `checkpoints: ${cps}`);
+  const r = await owner("bola", "rewind", { checkpoint: back });
+  assert.equal(r.status, 202);
+  let budget = 0;
+  for (let i = 0; i < 50; i++) {
+    await new Promise((r) => setTimeout(r, 200));
+    try {
+      budget = (await owner("bola", "state")).body.constraints.budget;
+      if (budget !== 99000) break;
+    } catch {}
+  }
+  assert.equal(budget, 35000);
+});
