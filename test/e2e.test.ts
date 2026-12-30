@@ -170,3 +170,10 @@ test("ask why answers from the public memory only", async () => {
   const last = prompts.at(-1)!.map((m) => m.content).join("\n");
   for (const re of SECRET_PATTERNS) assert.ok(!re.test(last), `ask prompt matched ${re}`);
 });
+
+test("the plan can be heard out loud", async () => {
+  const r = await fetch(`${fabric.agentUrl("ada")}/window/speak`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type") ?? "", /audio/);
+  assert.ok((await r.arrayBuffer()).byteLength > 40);
+});
