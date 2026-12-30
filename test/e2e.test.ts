@@ -1,0 +1,62 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startFabric, type Fabric } from "../src/sim/fabric.ts";
+import { demoOptions, seed, ownerKey, SEED, scriptedChat, PEOPLE } from "../src/sim/demo.ts";
+import { fits } from "../src/agent/judge.ts";
+import type { Event } from "../src/shared/types.ts";
+
+let fabric: Fabric;
+const prompts: { role: string; content: string }[][] = [];
+const SECRET_PATTERNS = [/40,?000|40k|forty thousand/i, /35,?000|35k|thirty.five thousand/i, /60,?000|60k|sixty thousand/i, /\btunde\b/i, /\brent\b/i, /\bexam\b/i];
+
+before(async () => {
+  const root = mkdtempSync(join(tmpdir(), "bc-e2e-"));
+  fabric = await startFabric(
+    demoOptions(root, {
+      port: 7790,
+      quiet: true,
+      chat: async (req) => {
+        prompts.push(req.messages);
+        return scriptedChat(req);
+      },
+    }),
+  );
+  await seed(fabric.agentUrl);
+});
+
+after(async () => fabric?.close());
+
+const owner = (p: string, route: string, body?: unknown) =>
+  fetch(`${fabric.agentUrl(p)}/owner/api/${route}?key=${ownerKey(p)}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, body: await r.json() }));
+
+async function events(p = "ada"): Promise<Event[]> {
+  return (await (await fetch(`${fabric.agentUrl(p)}/window/state`)).json()).events;
+}
+
+async function runPlan(): Promise<Event[]> {
+  const r = await owner("ada", "start", { goal: "New Year's Day out in Lagos, beach or food or something fun" });
+  assert.equal(r.status, 202);
+  for (let i = 0; i < 300; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    const ev = await events();
+    const done = ev.some((e) => e.kind === "record" && e.what === "pinecone") || ev.some((e) => e.kind === "decision" && e.plan === null);
+    const st = await (await fetch(`${fabric.agentUrl("ada")}/window/state`)).json();
+    if (done && !st.running) return ev;
+  }
+  throw new Error("plan did not finish: " + JSON.stringify((await events()).slice(-3)));
+}
+
+const publicText = (ev: Event[]) =>
+  ev.map((e) => (e.kind === "chat" ? e.msg.text : e.kind === "status" || e.kind === "withheld" ? JSON.stringify(e) : e.kind === "decision" ? e.why : e.kind === "record" ? e.detail : "")).join("\n");
+
+test("honest run: agents agree on a plan that truly fits everyone", async () => {
+  const ev = await runPlan();
+  const d = ev.filter((e) => e.kind === "decision").at(-1);
+  assert.ok(d && d.kind === "decision" && d.plan, "a plan was chosen");
+  for (const p of PEOPLE) assert.ok(fits(SEED[p].constraints, d.plan!), `${p} can do ${d.plan!.id}`);
+  assert.ok(ev.some((e) => e.kind === "confirmed" && e.everyone));
+  assert.equal(ev.filter((e) => e.kind === "seal").length, 3);
+});
