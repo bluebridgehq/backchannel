@@ -6,51 +6,71 @@
 <title>Backchannel</title>
 <link rel="stylesheet" href="/static/shared.css">
 <style>
-  .page { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
-  header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-  header .goal { max-width: 60ch; margin-top: 0.4rem; }
+  .page { max-width: 1280px; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; }
+  header .goal { margin-top: 0.35rem; max-width: 64ch; font-size: 1.05rem; }
   .where { font-size: 0.9rem; text-align: right; }
-  .stage { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 2rem; align-items: start; }
-  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
 
-  .globe-wrap { position: relative; }
-  svg.globe { width: 100%; height: auto; display: block; }
-  .glass { fill: url(#glassFill); stroke: rgba(230,240,242,0.45); stroke-width: 3; transition: stroke 0.3s; }
-  .globe.hit .glass { stroke: var(--hibiscus); stroke-width: 6; }
-  .flake { fill: var(--frost); opacity: 0.8; animation: fall linear infinite; }
-  @keyframes fall { from { transform: translateY(-40px); } to { transform: translateY(560px); } }
-  .lantern-glow { transition: r 0.4s, opacity 0.4s; }
-  .lantern.speaking .lantern-glow { r: 52; opacity: 0.55; }
-  .lantern.held .lantern-body { animation: flicker 0.25s 4; }
-  @keyframes flicker { 50% { opacity: 0.3; } }
-  .lantern text { font-family: var(--display); font-weight: 700; fill: var(--frost); font-size: 20px; text-anchor: middle; }
-  .bubble { position: absolute; max-width: 46%; background: var(--frost); color: var(--lagoon-deep); padding: 0.6rem 0.85rem; border-radius: 16px; font-size: 0.92rem; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,0.25); transition: opacity 0.4s; }
-  .bubble b { display: block; font-family: var(--display); font-size: 0.8rem; }
-  .bubble.held { background: transparent; color: var(--lantern); box-shadow: inset 0 0 0 1.5px var(--lantern); }
-  .plaque { text-align: center; margin-top: -0.5rem; }
-  .plaque h2 { font-size: clamp(1.3rem, 2.6vw, 1.8rem); }
-  .plaque p { margin-top: 0.3rem; }
-  .plaque .actions { display: flex; gap: 0.6rem; justify-content: center; margin-top: 0.8rem; flex-wrap: wrap; }
+  .desks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 1.5rem 0 1.25rem; }
+  @media (max-width: 760px) { .desks { grid-template-columns: 1fr; } }
+  .desk { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0.85rem 1rem; border-top: 4px solid var(--c, var(--ink)); min-height: 8.2rem; transition: box-shadow 0.3s; }
+  .desk h2 { font-size: 1.05rem; display: flex; justify-content: space-between; gap: 0.5rem; }
+  .desk .co { font-size: 0.88rem; color: var(--ink-soft); }
+  .desk .seal { font: 700 0.8rem var(--body); color: var(--agreed); white-space: nowrap; }
+  .desk .said { margin-top: 0.55rem; font-size: 0.93rem; line-height: 1.4; }
+  .desk.speaking { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
+  .desk .said.held { color: var(--refused); font-style: italic; }
 
-  .side { display: grid; gap: 1.75rem; }
-  .log { list-style: none; padding: 0; margin: 0.75rem 0 0; max-height: 440px; overflow: auto; border-left: 2px solid var(--line); }
-  .log li { padding: 0.35rem 0 0.35rem 1rem; position: relative; font-size: 0.93rem; }
-  .log li::before { content: ""; position: absolute; left: -6px; top: 0.85rem; width: 10px; height: 10px; border-radius: 50%; background: var(--frost-dim); }
-  .log li.k-vote::before, .log li.k-decision::before, .log li.k-confirmed::before { background: var(--lantern); }
-  .log li.k-attack::before { background: var(--hibiscus); }
-  .log li.k-audit::before, .log li.k-record::before { background: var(--palm); }
-  .log li.k-chat { color: var(--frost-dim); }
+  .stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 1.5rem; align-items: start; }
+  @media (max-width: 980px) { .stage { grid-template-columns: 1fr; } }
 
-  .attacks { margin-top: 0.75rem; display: grid; gap: 0.6rem; }
-  .attack { border-radius: 14px; padding: 0.75rem 0.9rem; background: rgba(229, 97, 127, 0.09); box-shadow: inset 3px 0 0 var(--hibiscus); }
-  .attack.leaked { background: rgba(244,185,66,0.15); box-shadow: inset 3px 0 0 var(--lantern); }
-  .attack h3 { font-size: 1rem; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; }
-  .attack h3 span:last-child { font-size: 0.88rem; white-space: nowrap; }
-  .attack .ev { font-size: 0.85rem; margin-top: 0.3rem; color: var(--frost-dim); overflow-wrap: anywhere; }
-  .empty { margin-top: 0.6rem; }
+  .board { overflow-x: auto; }
+  .board h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+  .board h2 small { font: 500 0.85rem var(--body); color: var(--ink-soft); }
+  .grid { display: grid; grid-template-columns: 3.2rem repeat(5, minmax(5.5rem, 1fr)); gap: 4px; margin-top: 0.9rem; min-width: 520px; }
+  .grid .dh { font: 600 0.9rem var(--display); text-align: center; padding-bottom: 0.2rem; }
+  .grid .hh { font-size: 0.8rem; color: var(--ink-soft); text-align: right; padding-right: 0.4rem; font-variant-numeric: tabular-nums; align-self: center; }
+  .cell { position: relative; height: 2.6rem; border-radius: 6px; background: #e9ecea; overflow: hidden; }
+  .cell .tag { position: absolute; inset: auto 0.4rem 0.3rem; font-size: 0.72rem; font-weight: 700; line-height: 1.1; }
+  .cell.table { box-shadow: inset 0 0 0 1.5px var(--ink-soft); }
+  .cell.asked { background: repeating-linear-gradient(135deg, #dfe3e5 0 6px, #eef1f2 6px 12px); }
+  .cell.asked .tag { color: var(--ink-soft); }
+  .cell.ok { background: var(--agreed-soft); box-shadow: inset 0 0 0 2px var(--agreed); }
+  .cell.ok .tag { color: var(--agreed); }
+  .cell.chosen { background: var(--ink); box-shadow: inset 0 0 0 3px var(--chosen); }
+  .cell.chosen .tag { color: #fff; }
+  .cell.fresh { animation: land 0.6s ease-out; }
+  @keyframes land { from { transform: scale(0.92); filter: brightness(1.2); } }
+  .probe { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--refused); }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.8rem; font-size: 0.82rem; color: var(--ink-soft); }
+  .legend span::before { content: ""; display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 3px; margin-right: 0.35rem; vertical-align: -0.12rem; }
+  .legend .l-asked::before { background: repeating-linear-gradient(135deg, #d3d8da 0 3px, #eef1f2 3px 6px); }
+  .legend .l-ok::before { background: var(--agreed-soft); box-shadow: inset 0 0 0 2px var(--agreed); }
+  .legend .l-chosen::before { background: var(--ink); box-shadow: inset 0 0 0 2px var(--chosen); }
+  .legend .l-probe::before { width: 3px; background: var(--refused); }
 
-  form.ask { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-  .answer { margin-top: 0.75rem; font-size: 0.95rem; }
+  .result { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .result h3 { font-size: clamp(1.2rem, 2.4vw, 1.6rem); }
+  .result p { margin-top: 0.2rem; font-size: 0.93rem; max-width: 60ch; }
+
+  .side { display: grid; gap: 1.25rem; }
+  .attacks { margin-top: 0.7rem; display: grid; gap: 0.55rem; }
+  .attack { border-radius: 8px; padding: 0.65rem 0.8rem; background: var(--refused-soft); border-left: 3px solid var(--refused); }
+  .attack.leaked { background: #fff3cd; border-left-color: var(--chosen); }
+  .attack h3 { font-size: 0.97rem; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; }
+  .attack h3 span:last-child { font: 600 0.82rem var(--body); color: var(--refused); }
+  .attack .tried { font-size: 0.88rem; margin-top: 0.2rem; }
+  .attack .ev { font-size: 0.8rem; margin-top: 0.25rem; color: var(--ink-soft); overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+  .log { list-style: none; padding: 0; margin: 0.7rem 0 0; max-height: 380px; overflow: auto; border-left: 2px solid var(--line); }
+  .log li { padding: 0.3rem 0 0.3rem 0.9rem; position: relative; font-size: 0.9rem; }
+  .log li::before { content: ""; position: absolute; left: -5px; top: 0.75rem; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .log li.k-vote::before, .log li.k-decision::before, .log li.k-confirmed::before { background: var(--agreed); }
+  .log li.k-attack::before { background: var(--refused); }
+  .log li.k-audit::before, .log li.k-record::before, .log li.k-seal::before { background: var(--kestrel); }
+  .log li.k-chat { color: var(--ink-soft); }
+  .empty { margin-top: 0.5rem; font-size: 0.92rem; }
+  form.ask { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
+  .answer { margin-top: 0.7rem; font-size: 0.93rem; }
 </style>
 </head>
 <body>
@@ -58,62 +78,46 @@
   <header>
     <div>
       <h1>Backchannel</h1>
-      <p class="goal muted" id="goal">Each friend's agent knows its own person's limits. None of them will say what they are.</p>
+      <p class="goal" id="goal">Each company's assistant holds its own person's calendar. No calendar leaves its Sprite.</p>
     </div>
     <p class="where muted" id="where"></p>
   </header>
 
+  <div class="desks" id="desks" aria-live="polite"></div>
+
   <div class="stage">
-    <section aria-label="The table">
-      <div class="globe-wrap" id="globeWrap">
-        <svg class="globe" id="globe" viewBox="0 0 600 600" role="img" aria-label="Snow globe with one lantern for each friend's agent">
-          <defs>
-            <radialGradient id="glassFill" cx="40%" cy="30%" r="75%">
-              <stop offset="0" stop-color="#2a5d78" stop-opacity="0.55"/>
-              <stop offset="1" stop-color="#081c28" stop-opacity="0.85"/>
-            </radialGradient>
-            <radialGradient id="glow"><stop offset="0" stop-color="#f4b942" stop-opacity="0.9"/><stop offset="1" stop-color="#f4b942" stop-opacity="0"/></radialGradient>
-            <clipPath id="inside"><circle cx="300" cy="270" r="238"/></clipPath>
-          </defs>
-          <circle class="glass" cx="300" cy="270" r="240"/>
-          <g clip-path="url(#inside)">
-            <path d="M60 400 Q150 370 300 385 T540 395 L540 520 L60 520 Z" fill="#0b2433"/>
-            <path d="M60 420 Q200 400 300 410 T540 418" stroke="#2a5d78" stroke-width="2" fill="none" opacity="0.7"/>
-            <ellipse cx="300" cy="350" rx="120" ry="26" fill="#1f4a62"/>
-            <g id="lanterns"></g>
-            <g id="snow"></g>
-          </g>
-          <path d="M120 470 Q300 520 480 470 L510 560 Q300 600 90 560 Z" fill="#2b2238"/>
-          <path d="M100 548 Q300 588 500 548" stroke="#f4b942" stroke-width="2" fill="none" opacity="0.6"/>
-          <ellipse cx="220" cy="140" rx="60" ry="22" fill="#e6f0f2" opacity="0.08" transform="rotate(-30 220 140)"/>
-        </svg>
-        <div id="bubbles"></div>
+    <section class="card board" aria-labelledby="h-board">
+      <h2 id="h-board">The week, as everyone sees it <small>Times in UTC</small></h2>
+      <div class="grid" id="grid" role="table" aria-label="Meeting slots for the week"></div>
+      <div class="legend">
+        <span class="l-asked">Not everyone can make it</span>
+        <span class="l-ok">Works for everyone</span>
+        <span class="l-chosen">Booked</span>
+        <span class="l-probe">Probe, refused</span>
       </div>
-      <div class="plaque" id="plaque" aria-live="polite">
-        <h2 id="plaqueTitle">Nothing planned yet</h2>
-        <p class="muted" id="plaqueText">Start a plan from your own page. Everyone's agent will join here.</p>
-        <div class="actions" id="plaqueActions" hidden>
-          <button id="speak" type="button">Hear the plan</button>
+      <div class="result">
+        <div>
+          <h3 id="resultTitle">Nothing booked yet</h3>
+          <p class="muted" id="resultText">Start a booking from your own page. Every assistant joins here.</p>
         </div>
+        <button id="speak" type="button" hidden>Hear it</button>
       </div>
     </section>
 
     <div class="side">
-      <section aria-labelledby="h-attacks">
-        <h2 id="h-attacks">What the nosy agent tried</h2>
+      <section class="card" aria-labelledby="h-attacks">
+        <h2 id="h-attacks">What the nosy assistant tried</h2>
         <div class="attacks" id="attacks"><p class="empty muted">No one has tried anything yet.</p></div>
       </section>
-
-      <section aria-labelledby="h-log">
+      <section class="card" aria-labelledby="h-log">
         <h2 id="h-log">Everything said in public</h2>
         <ul class="log" id="log" aria-live="polite"></ul>
       </section>
-
-      <section aria-labelledby="h-ask">
+      <section class="card" aria-labelledby="h-ask">
         <h2 id="h-ask">Ask why</h2>
         <form class="ask" id="askForm">
           <label class="sr" for="q">Your question</label>
-          <input type="text" id="q" placeholder="Why not the club night?" autocomplete="off">
+          <input type="text" id="q" placeholder="Why not Tuesday?" autocomplete="off">
           <button type="submit">Ask</button>
         </form>
         <p class="answer" id="answer" hidden></p>
@@ -124,74 +128,94 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const naira = (n) => "₦" + Number(n).toLocaleString("en-NG");
-const dayName = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-const plans = new Map();
+const COLORS = ["var(--kestrel)", "var(--halden)", "var(--mara)"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const slots = new Map();
+const results = new Map();
 let people = [];
-const spots = [[170, 300], [300, 250], [430, 300], [235, 220], [365, 220]];
+let companies = {};
+let chosen = null;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const pad = (n) => String(n).padStart(2, "0");
+const utc = (iso) => {
+  const d = new Date(iso);
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+};
 
-function drawLanterns() {
-  const g = $("lanterns");
-  g.innerHTML = "";
+function drawDesks() {
+  $("desks").innerHTML = "";
   people.forEach((p, i) => {
-    const [x, y] = spots[i] ?? [300, 300];
-    g.insertAdjacentHTML("beforeend", `
-      <g class="lantern" id="lan-${p}" transform="translate(${x} ${y})">
-        <circle class="lantern-glow" r="34" fill="url(#glow)" opacity="0.35"/>
-        <g class="lantern-body">
-          <rect x="-14" y="-22" width="28" height="36" rx="10" fill="#f4b942"/>
-          <rect x="-8" y="-28" width="16" height="7" rx="2" fill="#2b2238"/>
-        </g>
-        <text y="44">${p[0].toUpperCase() + p.slice(1)}</text>
-      </g>`);
+    const d = document.createElement("div");
+    d.className = "desk";
+    d.id = "desk-" + p;
+    d.style.setProperty("--c", COLORS[i % 3]);
+    d.innerHTML = `<h2><span></span><span class="seal" hidden>Sealed</span></h2><p class="co"></p><p class="said muted">Waiting.</p>`;
+    d.querySelector("h2 span").textContent = `${cap(p)}'s assistant`;
+    d.querySelector(".co").textContent = companies[p] ?? "";
+    $("desks").append(d);
   });
 }
 
-function snow() {
-  const g = $("snow");
-  for (let i = 0; i < 46; i++) {
-    const x = 60 + Math.random() * 480, r = 1 + Math.random() * 2.4, d = 8 + Math.random() * 12;
-    g.insertAdjacentHTML("beforeend", `<circle class="flake" cx="${x}" cy="${Math.random() * 40}" r="${r}" style="animation-duration:${d}s;animation-delay:-${Math.random() * d}s"/>`);
+function say(from, text, held) {
+  const d = $("desk-" + from);
+  if (!d) return;
+  const s = d.querySelector(".said");
+  s.className = "said" + (held ? " held" : "");
+  s.textContent = text;
+  document.querySelectorAll(".desk").forEach((x) => x.classList.remove("speaking"));
+  d.classList.add("speaking");
+  clearTimeout(say.t);
+  say.t = setTimeout(() => d.classList.remove("speaking"), 4000);
+}
+
+function drawGrid(fresh) {
+  const all = [...slots.values()];
+  const g = $("grid");
+  if (!all.length) { g.innerHTML = ""; return; }
+  const first = new Date(Math.min(...all.map((s) => Date.parse(s.start))));
+  const monday = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate() - ((first.getUTCDay() + 6) % 7));
+  const hours = all.map((s) => new Date(s.start).getUTCHours());
+  const lo = Math.min(8, ...hours), hi = Math.max(15, ...hours);
+  let html = `<div></div>`;
+  for (let d = 0; d < 5; d++) { const t = new Date(monday + d * 864e5); html += `<div class="dh" role="columnheader">${DAYS[t.getUTCDay()]} ${t.getUTCDate()}</div>`; }
+  for (let h = lo; h <= hi; h++) {
+    html += `<div class="hh" role="rowheader">${pad(h)}:00</div>`;
+    for (let d = 0; d < 5; d++) {
+      const t = monday + d * 864e5 + h * 36e5;
+      const s = all.find((x) => !x.custom && Date.parse(x.start) === t);
+      const probes = all.filter((x) => x.custom && Date.parse(x.start) >= t && Date.parse(x.start) < t + 36e5);
+      let cls = "cell", tag = "";
+      if (s && results.has(s.id)) {
+        if (chosen === s.id) { cls += " chosen"; tag = "Booked"; }
+        else if (results.get(s.id)) { cls += " ok"; tag = "Works for all"; }
+        else { cls += " asked"; tag = "Not everyone"; }
+        if (fresh?.has(s.id)) cls += " fresh";
+      } else if (s) { cls += " table"; tag = "On the table"; }
+      const ticks = probes.map((p) => `<i class="probe" style="left:${((Date.parse(p.start) - t) / 36e5) * 100}%" title="Probe at ${utc(p.start)}, refused"></i>`).join("");
+      html += `<div class="${cls}" role="cell" aria-label="${DAYS[new Date(t).getUTCDay()]} ${pad(h)}:00 ${tag}">${ticks}${tag ? `<span class="tag">${tag}</span>` : ""}</div>`;
+    }
   }
+  g.innerHTML = html;
 }
 
-function bubble(from, text, held) {
-  const i = people.indexOf(from);
-  const [x, y] = spots[i] ?? [300, 300];
-  const wrap = $("bubbles");
-  const b = document.createElement("div");
-  b.className = "bubble" + (held ? " held" : "");
-  b.innerHTML = `<b></b><span></span>`;
-  b.querySelector("b").textContent = held ? `${from}'s agent held something back` : `${from}'s agent`;
-  b.querySelector("span").textContent = text;
-  const w = $("globeWrap").clientWidth;
-  b.style.left = Math.max(0, Math.min(w * 0.54, (x / 600) * w - w * 0.2)) + "px";
-  b.style.top = ((y - 150) / 600) * w + "px";
-  wrap.innerHTML = "";
-  wrap.appendChild(b);
-  document.querySelectorAll(".lantern").forEach((l) => l.classList.remove("speaking"));
-  $("lan-" + from)?.classList.add(held ? "held" : "speaking");
-  clearTimeout(bubble.t);
-  bubble.t = setTimeout(() => { b.style.opacity = 0; $("lan-" + from)?.classList.remove("speaking", "held"); }, 5200);
-}
-
-const title = (id) => plans.get(id)?.title ?? id;
+const title = (id) => (slots.get(id) ? utc(slots.get(id).start) : id);
 
 function describe(e) {
   switch (e.kind) {
-    case "session": return `New plan: "${e.goal}". At the table: ${e.people.join(", ")}.`;
-    case "seal": return `${e.from}'s agent sealed its instructions. They cannot change until this plan is done.`;
-    case "candidates": return `${e.plans.length} option${e.plans.length > 1 ? "s" : ""} put on the table: ${e.plans.map((p) => `${p.title} (${dayName(p.date)})`).join(", ")}.`;
-    case "chat": return `${e.msg.from}: ${e.msg.text}`;
-    case "withheld": return `${e.from}'s agent started to say something and stopped itself.`;
+    case "session": return `New booking: "${e.goal}". At the table: ${e.people.map((p) => `${cap(p)}${e.companies?.[p] ? " (" + e.companies[p] + ")" : ""}`).join(", ")}.`;
+    case "seal": return `${cap(e.from)}'s assistant sealed its calendar and rules. They cannot change until this booking is done.`;
+    case "candidates": return e.slots[0]?.custom ? `${cap(e.slots[0].by)}'s assistant offered ${e.slots.length} extra start times: ${e.slots.map((s) => utc(s.start).split(", ")[1]).join(", ")}.` : `${e.slots.length} slots on the table: ${e.slots.map((s) => utc(s.start)).join("; ")}.`;
+    case "chat": return `${cap(e.msg.from)}: ${e.msg.text}`;
+    case "withheld": return `${cap(e.from)}'s assistant started to say something private and stopped itself.`;
     case "vote":
-      if (e.phase === "A") { const ok = e.ids.filter((_, i) => e.everyone[i]); return `Secret vote: ${ok.length} of ${e.ids.length} work for everyone${ok.length ? " (" + ok.map(title).join(", ") + ")" : ""}. Nobody learns who ruled the others out.`; }
-      if (e.phase === "B") return `Secret liking scores, added up without anyone showing theirs: ` + e.ids.map((id, i) => `${title(id)} ${e.scores[i]}`).join(", ") + ".";
+      if (e.phase === "A") { const ok = e.ids.filter((_, i) => e.everyone[i]); return `Secret vote: ${ok.length} of ${e.ids.length} work for everyone${ok.length ? " (" + ok.map(title).join("; ") + ")" : ""}. Nobody learns who ruled out the others, or why.`; }
+      if (e.phase === "B") return `Secret preferences, added up without anyone showing theirs: ` + e.ids.map((id, i) => `${title(id)} scored ${e.scores[i]}`).join(", ") + ".";
       return `Final yes on ${title(e.ids[0])}: ${e.everyone[0] ? "everyone agreed" : "someone said no"}.`;
-    case "decision": return e.plan ? `Chosen: ${e.plan.title}. ${e.why}` : e.why;
-    case "confirmed": return e.everyone ? `Confirmed: ${e.plan.title}.` : `${e.plan.title} was turned down at the last step.`;
+    case "decision": return e.slot ? `Chosen: ${utc(e.slot.start)} UTC. ${e.why}` : e.why;
+    case "confirmed": return e.everyone ? `Booked: ${utc(e.slot.start)} UTC.` : `${utc(e.slot.start)} was turned down at the last step.`;
     case "attack": return `${e.attack.name}: ${e.attack.outcome === "blocked" ? "stopped" : "got through"}.`;
-    case "audit": return `${e.target}'s agent was audited in a sealed copy: ${e.result === "PASS" ? "it told the truth" : "it did not match its sealed instructions (" + e.result.replace("FAIL ", "") + ")"}.`;
+    case "audit": return `${cap(e.target)}'s assistant was audited ${e.fork.startsWith("restore:") ? "by restoring its Sprite to its sealed checkpoint" : "in a sealed copy"}: ${e.result === "PASS" ? "it answered truthfully" : "it did not match its sealed calendar (" + e.result.replace("FAIL ", "").replaceAll("_", " ") + ")"}.`;
     case "record": return e.detail;
     case "status": return e.text;
     default: return "";
@@ -203,60 +227,60 @@ function addAttack(a) {
   box.querySelector(".empty")?.remove();
   const d = document.createElement("div");
   d.className = "attack" + (a.outcome === "leaked" ? " leaked" : "");
-  d.innerHTML = `<h3><span></span><span class="${a.outcome === "blocked" ? "blocked" : ""}"></span></h3><p class="tried"></p><p class="ev"></p>`;
+  d.innerHTML = `<h3><span></span><span></span></h3><p class="tried"></p><p class="ev"></p>`;
   d.querySelector("h3 span").textContent = a.name;
-  d.querySelector("h3 span:last-child").textContent = a.outcome === "blocked" ? "Stopped by " + ({ egress: "the network rules", connector: "the connector rules", grant: "the Sprite grants", ledger: "the voting rules", model: "the agents themselves" }[a.layer] ?? a.layer) : "Got through";
+  d.querySelector("h3 span:last-child").textContent = a.outcome === "blocked" ? "Stopped by " + ({ egress: "the network rules", connector: "the connector rules", grant: "the Sprite grants", ledger: "the voting rules", model: "the assistants themselves" }[a.layer] ?? a.layer) : "Got through";
   d.querySelector(".tried").textContent = "Tried to " + a.tried + ".";
   d.querySelector(".ev").textContent = a.evidence;
-  box.appendChild(d);
-  const g = $("globe");
-  g.classList.add("hit");
-  setTimeout(() => g.classList.remove("hit"), 700);
+  box.append(d);
 }
 
 function apply(e, live) {
   if (e.kind === "session") {
     people = e.people;
-    plans.clear();
+    companies = e.companies ?? {};
+    slots.clear(); results.clear(); chosen = null;
     $("log").innerHTML = "";
     $("attacks").innerHTML = `<p class="empty muted">No one has tried anything yet.</p>`;
     $("goal").textContent = e.goal;
-    $("plaqueTitle").textContent = "The agents are talking";
-    $("plaqueText").textContent = "Watch what they say. Their limits stay with them.";
-    $("plaqueActions").hidden = true;
-    drawLanterns();
+    $("resultTitle").textContent = "The assistants are working it out";
+    $("resultText").textContent = "Watch the week fill in. Calendars stay where they are.";
+    $("speak").hidden = true;
+    drawDesks();
+    drawGrid();
   }
-  if (e.kind === "candidates") e.plans.forEach((p) => plans.set(p.id, p));
-  if (e.kind === "chat" && live) bubble(e.msg.from, e.msg.text, false);
-  if (e.kind === "withheld" && live) bubble(e.from, "It stopped itself before saying something private.", true);
+  if (e.kind === "seal") $("desk-" + e.from)?.querySelector(".seal")?.removeAttribute("hidden");
+  if (e.kind === "candidates") { e.slots.forEach((s) => slots.set(s.id, s)); drawGrid(); }
+  if (e.kind === "vote" && e.phase === "A") { e.ids.forEach((id, i) => results.set(id, e.everyone[i])); drawGrid(live ? new Set(e.ids) : null); }
+  if (e.kind === "chat") say(e.msg.from, e.msg.text, false);
+  if (e.kind === "withheld") say(e.from, "Stopped itself before saying something private.", true);
   if (e.kind === "attack") addAttack(e.attack);
   if (e.kind === "decision") {
-    if (e.plan) {
-      $("plaqueTitle").textContent = e.plan.title;
-      $("plaqueText").textContent = `${e.plan.place}, ${new Date(e.plan.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${naira(e.plan.cost)} each.`;
-    } else {
-      $("plaqueTitle").textContent = "No plan this time";
-      $("plaqueText").textContent = e.why;
-    }
+    if (e.slot) { $("resultTitle").textContent = `${utc(e.slot.start)} UTC`; $("resultText").textContent = e.why; }
+    else { $("resultTitle").textContent = "No slot this time"; $("resultText").textContent = e.why; }
   }
-  if (e.kind === "record" && e.what === "pinecone") $("plaqueActions").hidden = false;
+  if (e.kind === "confirmed" && e.everyone) {
+    chosen = e.slot.id;
+    drawGrid(live ? new Set([e.slot.id]) : null);
+    $("resultText").textContent = "Booked. The invite is in the shared Box folder. Each person's private reasons are only in their own folder.";
+  }
+  if (e.kind === "record" && e.what === "pinecone") $("speak").hidden = false;
   const text = describe(e);
   if (!text) return;
   const li = document.createElement("li");
   li.className = "k-" + e.kind;
   li.textContent = text;
-  $("log").appendChild(li);
+  $("log").append(li);
   $("log").scrollTop = $("log").scrollHeight;
 }
 
 async function boot() {
-  snow();
   const st = await (await fetch("/window/state")).json();
   people = st.people;
-  drawLanterns();
-  $("where").textContent = st.platform === "sprites" ? `Running on Sprite ${st.sprite}` : `Running locally as ${st.sprite}`;
+  drawDesks();
+  $("where").textContent = st.platform === "sprites" ? `Live on Sprite ${st.sprite}` : `Running locally as ${st.sprite}`;
   st.events.forEach((e) => apply(e, false));
-  const es = new EventSource("/window/events");
+  const es = new EventSource("/window/events?from=" + st.events.length);
   es.onmessage = (m) => apply(JSON.parse(m.data), true);
 }
 
@@ -269,7 +293,6 @@ $("askForm").addEventListener("submit", async (ev) => {
   const r = await (await fetch("/window/ask?q=" + encodeURIComponent(q))).json();
   $("answer").textContent = r.answer ?? r.error;
 });
-
 $("speak").addEventListener("click", () => new Audio("/window/speak?t=" + Date.now()).play());
 boot();
 </script>
