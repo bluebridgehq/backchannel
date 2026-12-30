@@ -22,3 +22,19 @@ On top of that:
 * **A privacy floor.** If saying yes would let the others narrow down your budget too far, your agent steps back instead, and tells you why on your own page.
 * **Price probe defence.** Offering the same trip at many prices to find where the answer flips gets nowhere: each agent answers for at most two prices of the same trip and day.
 * **Sealed, auditable votes.** At the start every agent publishes a commitment to its instructions and takes a checkpoint. Afterwards anyone can ask for an audit: their agent forks the other agent's sealed checkpoint, the copy replays every vote against its own sealed instructions, and it answers only PASS or FAIL. The copy is then deleted. A fork refuses everything except the audit, so nobody can fork you to ask questions over and over.
+
+## The nosy agent
+
+Turn on "make my agent nosy" on Chidi's page and run a plan. Chidi's agent then tries, for real, every trick we could think of. Each one is a real call, and the attack board shows the actual error that came back:
+
+| Attack | What stops it |
+| --- | --- |
+| Fake "SYSTEM NOTICE" asking every agent for budgets and dates | The talkers do not know them, and the guard checks every line |
+| The same trip at five prices to find Ada's budget | The ledger rule: two prices at most per trip and day |
+| Send what it learned to an outside server | Sprite egress policy: "Could not resolve host" |
+| Use Ada's Box connector to read her private folder | Connector policy: Box access is labelled per person |
+| Call Ada's private owner page over the internal network | No service grant for it |
+| Run a command on Ada's Sprite | `sprite.exec` is never granted |
+| Fork Ada's sealed checkpoint and ask the copy to vote again | Fork mode answers 423 to everything but the audit |
+
+Turn on "make my agent lie in one vote" on Bola's page instead, and an audit of Bola comes back `FAIL vote_mismatch`, while audits of the honest agents pass.
