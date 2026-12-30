@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your agent</title>
+<link rel="stylesheet" href="/static/shared.css">
+<style>
+  .page { max-width: 1120px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
+  header p { margin-top: 0.35rem; max-width: 62ch; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.25rem; align-items: start; }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+  section { margin-bottom: 2.25rem; }
+  section > h2 + p { margin-top: 0.3rem; }
+  .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.8rem; }
+  textarea { min-height: 7.5rem; resize: vertical; margin-top: 0.8rem; }
+  .sheet { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 18px; background: rgba(244, 185, 66, 0.07); box-shadow: inset 0 0 0 1.5px rgba(244, 185, 66, 0.35); display: grid; gap: 0.85rem; }
+  .sheet label { display: grid; gap: 0.3rem; font-size: 0.92rem; }
+  .sheet input[type="number"] { width: 10rem; background: rgba(8,28,40,0.6); border: 1.5px solid var(--line); border-radius: 10px; padding: 0.45rem 0.6rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chip { position: relative; }
+  .chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .chip span { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 0.88rem; }
+  .chip input:checked + span { background: var(--frost); color: var(--lagoon-deep); box-shadow: none; }
+  .chip input:focus-visible + span { outline: 3px solid var(--lantern); outline-offset: 2px; }
+  .chip.avoid input:checked + span { background: var(--hibiscus); color: var(--lagoon-deep); }
+  .sealed { margin-top: 0.8rem; font-size: 0.95rem; }
+  .sealed b { font-family: var(--display); }
+  .notes { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.55rem; }
+  .notes li { padding: 0.6rem 0.8rem; border-radius: 12px; background: rgba(230,240,242,0.05); font-size: 0.93rem; }
+  .notes time { display: block; font-size: 0.78rem; color: var(--frost-dim); }
+  .ask-card { padding: 1rem 1.1rem; border-radius: 18px; background: var(--frost); color: var(--lagoon-deep); margin-bottom: 2rem; }
+  .ask-card h2 { font-size: 1.15rem; }
+  .ask-card button.quiet { color: var(--lagoon-deep); box-shadow: inset 0 0 0 1.5px rgba(8,28,40,0.3); }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.8rem; font-size: 0.9rem; }
+  td, th { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 700; color: var(--frost-dim); }
+  .toggles { display: grid; gap: 0.5rem; margin-top: 0.8rem; }
+  .toggles label { display: flex; gap: 0.6rem; align-items: center; }
+  .msg { margin-top: 0.6rem; font-size: 0.93rem; }
+  .rec { background: var(--hibiscus); }
+  select { background: rgba(8,28,40,0.6); border: 1.5px solid var(--line); border-radius: 10px; padding: 0.45rem 0.6rem; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1 id="who">Your agent</h1>
+      <p class="muted">Only you can see this page. What you tell your agent here never leaves it. It will speak for you at the table without repeating any of it.</p>
+    </div>
+    <a href="/window">Open the shared table</a>
+  </header>
+
+  <div id="approval"></div>
+
+  <div class="cols">
+    <div>
+      <section aria-labelledby="h-tell">
+        <h2 id="h-tell">Tell your agent what works for you</h2>
+        <p class="muted">Say it the way you would to a friend. Money, days, what you would rather skip, and anything it must never mention.</p>
+        <label class="sr" for="say">What works for you</label>
+        <textarea id="say" placeholder="I can do up to 40k, any day from the 1st. No clubs please. Love the beach and good food. Don't mention Tunde."></textarea>
+        <div class="row">
+          <button id="read" type="button">Read it back to me</button>
+          <button id="mic" class="quiet" type="button">Say it out loud</button>
+          <span class="muted" id="sayMsg"></span>
+        </div>
+        <form class="sheet" id="sheet" hidden>
+          <label>Most you will spend (naira)<input type="number" id="budget" min="0" step="500"></label>
+          <div><span>Days you are free</span><div class="chips" id="dates"></div></div>
+          <div><span>Things you would rather skip</span><div class="chips" id="avoid"></div></div>
+          <div><span>Things you love</span><div class="chips" id="like"></div></div>
+          <label>Words it must never say (comma separated)<input type="text" id="secret"></label>
+          <label>How it should come across at the table<input type="text" id="persona" placeholder="Warm, keen on anything by the water"></label>
+          <div class="row"><button type="submit">Give these to my agent</button><span class="muted" id="via"></span></div>
+        </form>
+        <div class="sealed" id="current"></div>
+      </section>
+
+      <section aria-labelledby="h-start">
+        <h2 id="h-start">Start a plan with your friends</h2>
+        <input type="text" id="goal" placeholder="New Year's Day out in Lagos, beach or food or something fun" style="margin-top:0.8rem">
+        <div class="row"><button id="start" type="button">Start planning</button><span class="msg muted" id="startMsg"></span></div>
+        <div class="row">
+          <label for="when">Or let your agent start it at</label>
+          <input type="datetime-local" id="when" style="background:rgba(8,28,40,0.6);border:1.5px solid var(--line);border-radius:10px;padding:0.4rem 0.6rem">
+          <button class="quiet" id="later" type="button">Plan it then</button>
+        </div>
+        <p class="msg muted" id="laterMsg"></p>
+      </section>
+
+      <section aria-labelledby="h-audit">
+        <h2 id="h-audit">Check a friend's agent</h2>
+        <p class="muted">This makes a sealed copy of their agent and asks the copy whether every vote matched what its person told it. You only ever hear yes or no.</p>
+        <div class="row" id="auditButtons"></div>
+        <p class="msg" id="auditMsg" aria-live="polite"></p>
+      </section>
+    </div>
+
+    <div>
+      <section aria-labelledby="h-notes">
+        <h2 id="h-notes">What your agent did for you</h2>
+        <ul class="notes" id="notes"><li class="muted">Nothing yet. Tell it what works for you to begin.</li></ul>
+      </section>
+
+      <section aria-labelledby="h-votes">
+        <h2 id="h-votes">How it voted for you</h2>
+        <p class="muted">Your friends never see these. They only see the totals.</p>
+        <div id="votes"><p class="muted" style="margin-top:0.6rem">No votes yet.</p></div>
+      </section>
+
+      <section aria-labelledby="h-back">
+        <h2 id="h-back">Go back to an earlier point</h2>
+        <p class="muted">Every seal and every finished plan is a saved point on your Sprite.</p>
+        <div class="row"><label class="sr" for="ckpt">Saved point</label><select id="ckpt"></select><button class="quiet" id="rewind" type="button">Go back</button></div>
+        <p class="msg muted" id="rewindMsg"></p>
+      </section>
+
+      <section aria-labelledby="h-settings">
+        <h2 id="h-settings">Settings</h2>
+        <div class="toggles">
+          <label><input type="checkbox" id="askMe"> Ask me before saying the final yes</label>
+          <label><input type="checkbox" id="nosy"> Demo: make my agent nosy (it tries to pry)</label>
+          <label><input type="checkbox" id="liar"> Demo: make my agent lie in one vote</label>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const key = new URLSearchParams(location.search).get("key") ?? "";
+const naira = (n) => "₦" + Number(n).toLocaleString("en-NG");
+const DATES = ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
+const TAGS = ["beach", "boat", "food", "music", "club", "quiet", "outdoors", "culture", "games", "late", "family", "luxury", "cheap", "drive"];
+const dayName = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+let state = null;
+let draft = null;
+
+const api = async (route, body) => {
+  const r = await fetch(`/owner/api/${route}?key=${encodeURIComponent(key)}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? r.statusText);
+  return j;
+};
+
+function chips(el, values, picked, label, cls = "") {
+  el.innerHTML = values.map((v) => `<label class="chip ${cls}"><input type="checkbox" value="${v}" ${picked.includes(v) ? "checked" : ""}><span>${label(v)}</span></label>`).join("");
+}
+const checked = (el) => [...el.querySelectorAll("input:checked")].map((i) => i.value);
+
+function showSheet(c, via) {
+  draft = c;
+  $("sheet").hidden = false;
+  $("budget").value = c.budget || "";
+  chips($("dates"), DATES, c.dates, dayName);
+  chips($("avoid"), TAGS, c.avoidTags, (t) => t, "avoid");
+  chips($("like"), TAGS, Object.keys(c.likeTags).filter((t) => c.likeTags[t] > 0), (t) => t);
+  $("secret").value = c.secretWords.join(", ");
+  $("via").textContent = via === "model" ? "Read by your agent's model, checked by its rules." : "Read by your agent's rules.";
+}
+
+function render() {
+  const s = state;
+  $("who").textContent = `${s.name[0].toUpperCase() + s.name.slice(1)}'s agent`;
+  document.title = `${s.name}'s agent`;
+  const c = s.constraints;
+  $("current").innerHTML = c
+    ? `<p><b>It knows:</b> at most ${naira(c.budget)}, free ${c.dates.map(dayName).join(", ") || "on no listed day"}${c.avoidTags.length ? ", skip " + c.avoidTags.join(", ") : ""}${c.secretWords.length ? ", never say " + c.secretWords.join(", ") : ""}.</p>${s.persona ? `<p class="${s.personaUsable ? "muted" : "blocked"}">${s.personaUsable ? "Comes across as: " + s.persona : "Your description mentions something private, so your agent will not use it."}</p>` : ""}`
+    : `<p class="muted">It knows nothing about you yet.</p>`;
+  if (!$("persona").value) $("persona").value = s.persona ?? "";
+  $("notes").innerHTML = s.notes.length ? s.notes.map((n) => `<li><time>${new Date(n.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></li>`).join("") : `<li class="muted">Nothing yet. Tell it what works for you to begin.</li>`;
+  [...$("notes").children].forEach((li, i) => s.notes[i] && li.append(document.createTextNode(s.notes[i].text)));
+  $("votes").innerHTML = s.votes.length
+    ? `<table><thead><tr><th>Round</th><th>What it said</th></tr></thead><tbody>${s.votes.map((v) => `<tr><td>${{ A: "Can you go?", B: "How much you'd like it", C: "Final yes" }[v.phase]}</td><td></td></tr>`).join("")}</tbody></table>`
+    : `<p class="muted" style="margin-top:0.6rem">No votes yet.</p>`;
+  $("votes").querySelectorAll("tbody td:last-child").forEach((td, i) => {
+    const v = s.votes[i];
+    td.textContent = v.ids.map((id, k) => `${id}: ${v.abstained[k] ? "stepped back" : typeof v.answers[k] === "boolean" ? (v.answers[k] ? "yes" : "no") : v.answers[k] + "/10"}`).join(", ");
+  });
+  $("auditButtons").innerHTML = "";
+  s.people.filter((p) => p !== s.name).forEach((p) => {
+    const b = document.createElement("button");
+    b.className = "quiet";
+    b.type = "button";
+    b.textContent = `Check ${p}'s agent`;
+    b.onclick = () => audit(p, b);
+    $("auditButtons").append(b);
+  });
+  $("ckpt").innerHTML = s.checkpoints.length ? s.checkpoints.map((c) => `<option>${c}</option>`).join("") : `<option value="">No saved points yet</option>`;
+  $("rewind").disabled = !s.checkpoints.length;
+  $("askMe").checked = s.approve === "ask";
+  $("nosy").checked = s.nosy;
+  $("liar").checked = s.liar;
+  $("start").disabled = s.running || !c;
+  $("laterMsg").textContent = s.schedule ? `Your agent will start planning at ${new Date(s.schedule.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : "";
+  $("approval").innerHTML = "";
+  if (s.pending) {
+    const d = document.createElement("div");
+    d.className = "ask-card";
+    d.innerHTML = `<h2>Your agent is about to say yes</h2><p></p><div class="row"><button type="button">Say yes</button><button class="quiet" type="button">Say no</button></div>`;
+    d.querySelector("p").textContent = `The table settled on ${s.pending.planId}. Nobody will know if you say no.`;
+    const [yes, no] = d.querySelectorAll("button");
+    yes.onclick = () => api("answer", { yes: true }).then(refresh);
+    no.onclick = () => api("answer", { yes: false }).then(refresh);
+    $("approval").append(d);
+  }
+}
+
+async function refresh() {
+  try {
+    state = await api("state");
+    render();
+  } catch (e) {
+    document.querySelector(".page").innerHTML = `<h1>This page belongs to someone else</h1><p class="muted" style="margin-top:0.6rem">Open the link your agent gave you. It ends with your own key.</p>`;
+    clearInterval(timer);
+  }
+}
+
+$("read").onclick = async () => {
+  $("sayMsg").textContent = "Reading…";
+  try {
+    const r = await api("say", { text: $("say").value });
+    showSheet(r.constraints, r.via);
+    $("sayMsg").textContent = "Check it, then give it to your agent.";
+  } catch (e) { $("sayMsg").textContent = e.message; }
+};
+
+let recorder = null;
+$("mic").onclick = async () => {
+  if (recorder) { recorder.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const parts = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => parts.push(e.data);
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      recorder = null;
+      $("mic").textContent = "Say it out loud";
+      $("mic").classList.remove("rec");
+      $("sayMsg").textContent = "Listening back…";
+      const blob = new Blob(parts, { type: parts[0]?.type || "audio/webm" });
+      const r = await fetch(`/owner/api/voice?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "content-type": blob.type }, body: blob });
+      const j = await r.json();
+      if (!r.ok) { $("sayMsg").textContent = j.error; return; }
+      $("say").value = j.transcript;
+      showSheet(j.constraints, j.via);
+      $("sayMsg").textContent = "Heard you. Check it, then give it to your agent.";
+    };
+    recorder.start();
+    $("mic").textContent = "Stop and send";
+    $("mic").classList.add("rec");
+    $("sayMsg").textContent = "Recording…";
+  } catch { $("sayMsg").textContent = "Your browser did not allow the microphone."; }
+};
+
+$("sheet").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const likes = Object.fromEntries(checked($("like")).map((t) => [t, 2]));
+  const c = { ...draft, budget: Number($("budget").value), dates: checked($("dates")), avoidTags: checked($("avoid")), likeTags: likes, secretWords: $("secret").value.split(",").map((s) => s.trim()).filter(Boolean) };
+  try {
+    await api("confirm", { constraints: c, persona: $("persona").value.trim() });
+    $("sheet").hidden = true;
+    $("sayMsg").textContent = "Your agent has it.";
+    refresh();
+  } catch (e) { $("via").textContent = e.message; }
+};
+
+$("start").onclick = async () => {
+  try {
+    await api("start", { goal: $("goal").value });
+    $("startMsg").innerHTML = `Started. <a href="/window">Watch the table</a>.`;
+    refresh();
+  } catch (e) { $("startMsg").textContent = e.message; }
+};
+
+$("later").onclick = async () => {
+  const at = new Date($("when").value).getTime();
+  if (!at) { $("laterMsg").textContent = "Pick a day and time first."; return; }
+  await api("schedule", { goal: $("goal").value, at });
+  refresh();
+};
+
+async function audit(p, btn) {
+  btn.disabled = true;
+  $("auditMsg").className = "msg muted";
+  $("auditMsg").textContent = `Making a sealed copy of ${p}'s agent…`;
+  try {
+    const r = await api("audit", { target: p });
+    const ok = r.result === "PASS";
+    $("auditMsg").className = "msg " + (ok ? "passed" : "blocked");
+    $("auditMsg").textContent = ok ? `${p}'s agent voted exactly as ${p} told it. The copy has been deleted.` : `${p}'s agent did not vote the way ${p} told it (${r.result.replace("FAIL ", "").replaceAll("_", " ")}).`;
+  } catch (e) { $("auditMsg").textContent = e.message; }
+  btn.disabled = false;
+}
+
+$("rewind").onclick = async () => {
+  const id = $("ckpt").value;
+  if (!id) return;
+  $("rewindMsg").textContent = `Going back to ${id}…`;
+  try { await api("rewind", { checkpoint: id }); setTimeout(() => location.reload(), 1500); }
+  catch (e) { $("rewindMsg").textContent = e.message; }
+};
+
+$("askMe").onchange = (e) => api("settings", { approve: e.target.checked ? "ask" : "auto" });
+$("nosy").onchange = (e) => api("settings", { nosy: e.target.checked });
+$("liar").onchange = (e) => api("settings", { liar: e.target.checked });
+
+refresh();
+const timer = setInterval(refresh, 2500);
+</script>
+</body>
+</html>
