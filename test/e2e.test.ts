@@ -86,3 +86,14 @@ test("talker cannot import the vault", () => {
   const src = readFileSync(new URL("../src/agent/talker.ts", import.meta.url), "utf8");
   assert.ok(!/from\s+["'].*vault/.test(src));
 });
+
+test("Box got the shared plan and one private note per person, Pinecone got the memory", async () => {
+  const box = (await (await fetch(`${fabric.url}/fabric/box`)).json()) as { folder: string; name: string; content: string }[];
+  assert.equal(box.filter((f) => f.folder === "f_shared").length, 1);
+  for (const p of PEOPLE) assert.equal(box.filter((f) => f.folder === `f_${p}`).length, 1, p);
+  const shared = box.find((f) => f.folder === "f_shared")!.content;
+  for (const re of SECRET_PATTERNS) assert.ok(!re.test(shared));
+  const pine = await (await fetch(`${fabric.url}/fabric/pinecone`)).json();
+  assert.ok(pine.memory.length > 5);
+  assert.ok(pine.catalog.length >= 16);
+});
