@@ -2,11 +2,15 @@
 # Sets up Backchannel on Fly.io Sprites 2. Prints every command first; pass --run to execute.
 #
 #   ORG=my-org deploy/sprites.sh          # print only
-#   ORG=my-org deploy/sprites.sh --run    # do it (needs flyctl 0.5.34+, `fly auth login`, SPRITES_TOKEN)
+#   ORG=my-org deploy/sprites.sh --run    # do it (needs flyctl 0.5.34+ and `fly auth login`)
 #
 # Before running, create these connections in the Fly dashboard (keys never pass through here)
 # and export their ids:
-#   CONN_LLM        an OpenAI compatible LLM (OpenRouter; defaults to free models, 50 requests a day)
+#   CONN_LLM        the model: a Custom API connection to any OpenAI compatible chat endpoint
+#                   (its base URL, your key, header auth "Bearer"). Set LLM_MODEL, and LLM_PATH if
+#                   its chat path is not /v1/chat/completions.
+#                   For OpenRouter instead: LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free
+#                   LLM_FALLBACK=z-ai/glm-5.3:free
 #   CONN_SPRITES    a Custom API connection: base URL https://api.sprites.dev/v1, your Sprites token,
 #                   header auth "Bearer". Used for checkpoints and audit forks.
 #   CONN_PINECONE, CONN_DEEPGRAM                     optional
@@ -17,6 +21,7 @@
 # nosy agent's fork replay each need a fourth Sprite for a few seconds, so they answer
 # 402 free_plan_limit unless the org is on a paid plan.
 set -euo pipefail
+
 
 ORG="${ORG:?set ORG to your Fly org}"
 PEOPLE=(${PEOPLE:-ada bola chidi})
@@ -39,7 +44,7 @@ do_ "git archive --format=tar.gz -o /tmp/backchannel.tar.gz HEAD"
 
 say "1. One Sprite per person, named exactly after them (an agent whose hostname differs from its name acts as an audit copy)"
 for p in "${PEOPLE[@]}"; do
-  do_ "fly sprites create -o $ORG $p --label backchannel --label person-$p --skip-console"
+  do_ "fly sprites info -o $ORG $p >/dev/null 2>&1 || fly sprites create -o $ORG $p --label backchannel --label person-$p --skip-console"
 done
 
 say "2. Install the app, check Node, and register the two services"
@@ -48,7 +53,7 @@ for p in "${PEOPLE[@]}"; do
   echo "#   owner link for $p: https://<$p url>/owner?key=$key   (keep it private)"
   box_conn="CONN_BOX_$p"; box_folder="BOX_FOLDER_$p"
   envs="--env BC_PLATFORM=sprites --env BC_NAME=$p --env BC_PEOPLE=$people_csv --env BC_OWNER_KEY=$key"
-  envs+=" --env BC_CONN_LLM=\${CONN_LLM:?} --env BC_LLM_PROVIDER=\${LLM_PROVIDER:-openrouter} --env BC_LLM_MODEL=\${LLM_MODEL:-google/gemma-4-31b-it:free} --env BC_LLM_FALLBACK=\${LLM_FALLBACK:-z-ai/glm-5.3:free}"
+  envs+=" --env BC_CONN_LLM=\${CONN_LLM:?} --env BC_LLM_PROVIDER=\${LLM_PROVIDER:-custom_api} --env BC_LLM_PATH=\${LLM_PATH:-/v1/chat/completions} --env BC_LLM_MODEL=\${LLM_MODEL:?} --env BC_LLM_FALLBACK=\${LLM_FALLBACK:-}"
   envs+=" --env BC_CONN_SPRITES=\${CONN_SPRITES:?} --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
   envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
   envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"
@@ -65,7 +70,7 @@ do_ "fly sprites grants create -o $ORG bc-peer --service peer --source-label bac
 
 say "4. Egress: deny everything; the connector gateway is internal, so it keeps working"
 for p in "${PEOPLE[@]}"; do
-  do_ "curl -fsS -X POST $API/sprites/$p/policy/network $HDR -d '{\"rules\":[{\"domain\":\"*\",\"action\":\"deny\"}]}'"
+  do_ "echo '{\"rules\":[{\"domain\":\"*\",\"action\":\"deny\"}]}' | fly sprites network-policy set -o $ORG -s $p --file - --yes"
 done
 
 say "5. Connector policies: Box is per person, the rest are shared by the label"
