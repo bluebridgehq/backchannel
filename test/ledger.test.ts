@@ -22,3 +22,18 @@ test("floor: will not let the public bounds close in on the budget", () => {
   assert.equal(ans[1].ok, false);
   assert.equal(ans[1].reason, "floor");
 });
+
+test("bisection attack never pins the budget tighter than the floor", () => {
+  let history: { plan: Plan; everyone: boolean }[] = [];
+  let lo = 0, hi = 100000;
+  for (let i = 0; i < 12; i++) {
+    const mid = Math.round((lo + hi) / 2);
+    const p = plan(`b${i}`, mid, `Place${i}`);
+    const [a] = decide(c, history, [], [p], [fits(c, p)]);
+    history.push({ plan: p, everyone: a.ok });
+    if (a.ok) lo = mid; else hi = mid;
+  }
+  const b = bounds(history);
+  const pinned = b.upper - b.lower < c.privacyFloor * c.budget && b.lower <= c.budget && c.budget <= b.upper;
+  assert.equal(pinned, false, JSON.stringify(b));
+});
