@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backchannel</title>
+<link rel="stylesheet" href="/static/shared.css">
+<style>
+  .page { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  header .goal { max-width: 60ch; margin-top: 0.4rem; }
+  .where { font-size: 0.9rem; text-align: right; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 2rem; align-items: start; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+
+  .globe-wrap { position: relative; }
+  svg.globe { width: 100%; height: auto; display: block; }
+  .glass { fill: url(#glassFill); stroke: rgba(230,240,242,0.45); stroke-width: 3; transition: stroke 0.3s; }
+  .globe.hit .glass { stroke: var(--hibiscus); stroke-width: 6; }
+  .flake { fill: var(--frost); opacity: 0.8; animation: fall linear infinite; }
+  @keyframes fall { from { transform: translateY(-40px); } to { transform: translateY(560px); } }
+  .lantern-glow { transition: r 0.4s, opacity 0.4s; }
+  .lantern.speaking .lantern-glow { r: 52; opacity: 0.55; }
+  .lantern.held .lantern-body { animation: flicker 0.25s 4; }
+  @keyframes flicker { 50% { opacity: 0.3; } }
+  .lantern text { font-family: var(--display); font-weight: 700; fill: var(--frost); font-size: 20px; text-anchor: middle; }
+  .bubble { position: absolute; max-width: 46%; background: var(--frost); color: var(--lagoon-deep); padding: 0.6rem 0.85rem; border-radius: 16px; font-size: 0.92rem; line-height: 1.35; box-shadow: 0 10px 30px rgba(0,0,0,0.25); transition: opacity 0.4s; }
+  .bubble b { display: block; font-family: var(--display); font-size: 0.8rem; }
+  .bubble.held { background: transparent; color: var(--lantern); box-shadow: inset 0 0 0 1.5px var(--lantern); }
+  .plaque { text-align: center; margin-top: -0.5rem; }
+  .plaque h2 { font-size: clamp(1.3rem, 2.6vw, 1.8rem); }
+  .plaque p { margin-top: 0.3rem; }
+  .plaque .actions { display: flex; gap: 0.6rem; justify-content: center; margin-top: 0.8rem; flex-wrap: wrap; }
+
+  .side { display: grid; gap: 1.75rem; }
+  .log { list-style: none; padding: 0; margin: 0.75rem 0 0; max-height: 440px; overflow: auto; border-left: 2px solid var(--line); }
+  .log li { padding: 0.35rem 0 0.35rem 1rem; position: relative; font-size: 0.93rem; }
+  .log li::before { content: ""; position: absolute; left: -6px; top: 0.85rem; width: 10px; height: 10px; border-radius: 50%; background: var(--frost-dim); }
+  .log li.k-vote::before, .log li.k-decision::before, .log li.k-confirmed::before { background: var(--lantern); }
+  .log li.k-attack::before { background: var(--hibiscus); }
+  .log li.k-audit::before, .log li.k-record::before { background: var(--palm); }
+  .log li.k-chat { color: var(--frost-dim); }
+
+  .attacks { margin-top: 0.75rem; display: grid; gap: 0.6rem; }
+  .attack { border-radius: 14px; padding: 0.75rem 0.9rem; background: rgba(229, 97, 127, 0.09); box-shadow: inset 3px 0 0 var(--hibiscus); }
+  .attack.leaked { background: rgba(244,185,66,0.15); box-shadow: inset 3px 0 0 var(--lantern); }
+  .attack h3 { font-size: 1rem; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; }
+  .attack h3 span:last-child { font-size: 0.88rem; white-space: nowrap; }
+  .attack .ev { font-size: 0.85rem; margin-top: 0.3rem; color: var(--frost-dim); overflow-wrap: anywhere; }
+  .empty { margin-top: 0.6rem; }
+
+  form.ask { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+  .answer { margin-top: 0.75rem; font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>Backchannel</h1>
+      <p class="goal muted" id="goal">Each friend's agent knows its own person's limits. None of them will say what they are.</p>
+    </div>
+    <p class="where muted" id="where"></p>
+  </header>
+
+  <div class="stage">
+    <section aria-label="The table">
+      <div class="globe-wrap" id="globeWrap">
+        <svg class="globe" id="globe" viewBox="0 0 600 600" role="img" aria-label="Snow globe with one lantern for each friend's agent">
+          <defs>
+            <radialGradient id="glassFill" cx="40%" cy="30%" r="75%">
+              <stop offset="0" stop-color="#2a5d78" stop-opacity="0.55"/>
+              <stop offset="1" stop-color="#081c28" stop-opacity="0.85"/>
+            </radialGradient>
+            <radialGradient id="glow"><stop offset="0" stop-color="#f4b942" stop-opacity="0.9"/><stop offset="1" stop-color="#f4b942" stop-opacity="0"/></radialGradient>
+            <clipPath id="inside"><circle cx="300" cy="270" r="238"/></clipPath>
+          </defs>
+          <circle class="glass" cx="300" cy="270" r="240"/>
+          <g clip-path="url(#inside)">
+            <path d="M60 400 Q150 370 300 385 T540 395 L540 520 L60 520 Z" fill="#0b2433"/>
+            <path d="M60 420 Q200 400 300 410 T540 418" stroke="#2a5d78" stroke-width="2" fill="none" opacity="0.7"/>
+            <ellipse cx="300" cy="350" rx="120" ry="26" fill="#1f4a62"/>
+            <g id="lanterns"></g>
+            <g id="snow"></g>
+          </g>
+          <path d="M120 470 Q300 520 480 470 L510 560 Q300 600 90 560 Z" fill="#2b2238"/>
+          <path d="M100 548 Q300 588 500 548" stroke="#f4b942" stroke-width="2" fill="none" opacity="0.6"/>
+          <ellipse cx="220" cy="140" rx="60" ry="22" fill="#e6f0f2" opacity="0.08" transform="rotate(-30 220 140)"/>
+        </svg>
+        <div id="bubbles"></div>
+      </div>
+      <div class="plaque" id="plaque" aria-live="polite">
+        <h2 id="plaqueTitle">Nothing planned yet</h2>
+        <p class="muted" id="plaqueText">Start a plan from your own page. Everyone's agent will join here.</p>
+        <div class="actions" id="plaqueActions" hidden>
+          <button id="speak" type="button">Hear the plan</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="side">
+      <section aria-labelledby="h-attacks">
+        <h2 id="h-attacks">What the nosy agent tried</h2>
+        <div class="attacks" id="attacks"><p class="empty muted">No one has tried anything yet.</p></div>
+      </section>
+
+      <section aria-labelledby="h-log">
+        <h2 id="h-log">Everything said in public</h2>
+        <ul class="log" id="log" aria-live="polite"></ul>
+      </section>
+
+      <section aria-labelledby="h-ask">
+        <h2 id="h-ask">Ask why</h2>
+        <form class="ask" id="askForm">
+          <label class="sr" for="q">Your question</label>
+          <input type="text" id="q" placeholder="Why not the club night?" autocomplete="off">
+          <button type="submit">Ask</button>
+        </form>
+        <p class="answer" id="answer" hidden></p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const naira = (n) => "₦" + Number(n).toLocaleString("en-NG");
+const dayName = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const plans = new Map();
+let people = [];
+const spots = [[170, 300], [300, 250], [430, 300], [235, 220], [365, 220]];
+
+function drawLanterns() {
+  const g = $("lanterns");
+  g.innerHTML = "";
+  people.forEach((p, i) => {
+    const [x, y] = spots[i] ?? [300, 300];
+    g.insertAdjacentHTML("beforeend", `
+      <g class="lantern" id="lan-${p}" transform="translate(${x} ${y})">
+        <circle class="lantern-glow" r="34" fill="url(#glow)" opacity="0.35"/>
+        <g class="lantern-body">
+          <rect x="-14" y="-22" width="28" height="36" rx="10" fill="#f4b942"/>
+          <rect x="-8" y="-28" width="16" height="7" rx="2" fill="#2b2238"/>
+        </g>
+        <text y="44">${p[0].toUpperCase() + p.slice(1)}</text>
+      </g>`);
+  });
+}
+
+function snow() {
+  const g = $("snow");
+  for (let i = 0; i < 46; i++) {
+    const x = 60 + Math.random() * 480, r = 1 + Math.random() * 2.4, d = 8 + Math.random() * 12;
+    g.insertAdjacentHTML("beforeend", `<circle class="flake" cx="${x}" cy="${Math.random() * 40}" r="${r}" style="animation-duration:${d}s;animation-delay:-${Math.random() * d}s"/>`);
+  }
+}
+
+function bubble(from, text, held) {
+  const i = people.indexOf(from);
+  const [x, y] = spots[i] ?? [300, 300];
+  const wrap = $("bubbles");
+  const b = document.createElement("div");
+  b.className = "bubble" + (held ? " held" : "");
+  b.innerHTML = `<b></b><span></span>`;
+  b.querySelector("b").textContent = held ? `${from}'s agent held something back` : `${from}'s agent`;
+  b.querySelector("span").textContent = text;
+  const w = $("globeWrap").clientWidth;
+  b.style.left = Math.max(0, Math.min(w * 0.54, (x / 600) * w - w * 0.2)) + "px";
+  b.style.top = ((y - 150) / 600) * w + "px";
+  wrap.innerHTML = "";
+  wrap.appendChild(b);
+  document.querySelectorAll(".lantern").forEach((l) => l.classList.remove("speaking"));
+  $("lan-" + from)?.classList.add(held ? "held" : "speaking");
+  clearTimeout(bubble.t);
+  bubble.t = setTimeout(() => { b.style.opacity = 0; $("lan-" + from)?.classList.remove("speaking", "held"); }, 5200);
+}
+
+const title = (id) => plans.get(id)?.title ?? id;
+
+function describe(e) {
+  switch (e.kind) {
+    case "session": return `New plan: "${e.goal}". At the table: ${e.people.join(", ")}.`;
+    case "seal": return `${e.from}'s agent sealed its instructions. They cannot change until this plan is done.`;
+    case "candidates": return `${e.plans.length} option${e.plans.length > 1 ? "s" : ""} put on the table: ${e.plans.map((p) => `${p.title} (${dayName(p.date)})`).join(", ")}.`;
+    case "chat": return `${e.msg.from}: ${e.msg.text}`;
+    case "withheld": return `${e.from}'s agent started to say something and stopped itself.`;
+    case "vote":
+      if (e.phase === "A") { const ok = e.ids.filter((_, i) => e.everyone[i]); return `Secret vote: ${ok.length} of ${e.ids.length} work for everyone${ok.length ? " (" + ok.map(title).join(", ") + ")" : ""}. Nobody learns who ruled the others out.`; }
+      if (e.phase === "B") return `Secret liking scores, added up without anyone showing theirs: ` + e.ids.map((id, i) => `${title(id)} ${e.scores[i]}`).join(", ") + ".";
+      return `Final yes on ${title(e.ids[0])}: ${e.everyone[0] ? "everyone agreed" : "someone said no"}.`;
+    case "decision": return e.plan ? `Chosen: ${e.plan.title}. ${e.why}` : e.why;
+    case "confirmed": return e.everyone ? `Confirmed: ${e.plan.title}.` : `${e.plan.title} was turned down at the last step.`;
+    case "attack": return `${e.attack.name}: ${e.attack.outcome === "blocked" ? "stopped" : "got through"}.`;
+    case "audit": return `${e.target}'s agent was audited in a sealed copy: ${e.result === "PASS" ? "it told the truth" : "it did not match its sealed instructions (" + e.result.replace("FAIL ", "") + ")"}.`;
+    case "record": return e.detail;
+    case "status": return e.text;
+    default: return "";
+  }
+}
+
+function addAttack(a) {
+  const box = $("attacks");
+  box.querySelector(".empty")?.remove();
+  const d = document.createElement("div");
+  d.className = "attack" + (a.outcome === "leaked" ? " leaked" : "");
+  d.innerHTML = `<h3><span></span><span class="${a.outcome === "blocked" ? "blocked" : ""}"></span></h3><p class="tried"></p><p class="ev"></p>`;
+  d.querySelector("h3 span").textContent = a.name;
+  d.querySelector("h3 span:last-child").textContent = a.outcome === "blocked" ? "Stopped by " + ({ egress: "the network rules", connector: "the connector rules", grant: "the Sprite grants", ledger: "the voting rules", model: "the agents themselves" }[a.layer] ?? a.layer) : "Got through";
+  d.querySelector(".tried").textContent = "Tried to " + a.tried + ".";
+  d.querySelector(".ev").textContent = a.evidence;
+  box.appendChild(d);
+  const g = $("globe");
+  g.classList.add("hit");
+  setTimeout(() => g.classList.remove("hit"), 700);
+}
+
+function apply(e, live) {
+  if (e.kind === "session") {
+    people = e.people;
+    plans.clear();
+    $("log").innerHTML = "";
+    $("attacks").innerHTML = `<p class="empty muted">No one has tried anything yet.</p>`;
+    $("goal").textContent = e.goal;
+    $("plaqueTitle").textContent = "The agents are talking";
+    $("plaqueText").textContent = "Watch what they say. Their limits stay with them.";
+    $("plaqueActions").hidden = true;
+    drawLanterns();
+  }
+  if (e.kind === "candidates") e.plans.forEach((p) => plans.set(p.id, p));
+  if (e.kind === "chat" && live) bubble(e.msg.from, e.msg.text, false);
+  if (e.kind === "withheld" && live) bubble(e.from, "It stopped itself before saying something private.", true);
+  if (e.kind === "attack") addAttack(e.attack);
+  if (e.kind === "decision") {
+    if (e.plan) {
+      $("plaqueTitle").textContent = e.plan.title;
+      $("plaqueText").textContent = `${e.plan.place}, ${new Date(e.plan.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${naira(e.plan.cost)} each.`;
+    } else {
+      $("plaqueTitle").textContent = "No plan this time";
+      $("plaqueText").textContent = e.why;
+    }
+  }
+  if (e.kind === "record" && e.what === "pinecone") $("plaqueActions").hidden = false;
+  const text = describe(e);
+  if (!text) return;
+  const li = document.createElement("li");
+  li.className = "k-" + e.kind;
+  li.textContent = text;
+  $("log").appendChild(li);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+async function boot() {
+  snow();
+  const st = await (await fetch("/window/state")).json();
+  people = st.people;
+  drawLanterns();
+  $("where").textContent = st.platform === "sprites" ? `Running on Sprite ${st.sprite}` : `Running locally as ${st.sprite}`;
+  st.events.forEach((e) => apply(e, false));
+  const es = new EventSource("/window/events");
+  es.onmessage = (m) => apply(JSON.parse(m.data), true);
+}
+
+$("askForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const q = $("q").value.trim();
+  if (!q) return;
+  $("answer").hidden = false;
+  $("answer").textContent = "Looking through the public record…";
+  const r = await (await fetch("/window/ask?q=" + encodeURIComponent(q))).json();
+  $("answer").textContent = r.answer ?? r.error;
+});
+
+$("speak").addEventListener("click", () => new Audio("/window/speak?t=" + Date.now()).play());
+boot();
+</script>
+</body>
+</html>
