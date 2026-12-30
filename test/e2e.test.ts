@@ -60,3 +60,10 @@ test("honest run: agents agree on a plan that truly fits everyone", async () => 
   assert.ok(ev.some((e) => e.kind === "confirmed" && e.everyone));
   assert.equal(ev.filter((e) => e.kind === "seal").length, 3);
 });
+
+test("every agent holds the same public log", async () => {
+  const logs = await Promise.all(PEOPLE.map((p) => events(p)));
+  const sig = (ev: Event[]) => ev.filter((e) => e.kind !== "status").map((e) => JSON.stringify(e)).join("\n");
+  assert.equal(sig(logs[1]), sig(logs[0]));
+  assert.equal(sig(logs[2]), sig(logs[0]));
+});
