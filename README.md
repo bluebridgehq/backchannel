@@ -101,11 +101,13 @@ npm test
 
 ## Deploy to Sprites
 
-`deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl, `fly auth login` and a Sprites token. It packs the app into a tarball (the repo is private), pushes it to each Sprite, registers two services per assistant, grants only `peer` between them, denies all egress, and adds a daily wake.
+`deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl and `fly auth login`. It packs the app into a tarball (the repo is private), pushes it to each Sprite, registers two services per assistant, grants only `peer` between them, denies all egress, and adds a daily wake.
 
-Connectors are created in the Fly dashboard so keys never pass through the script. The LLM connector uses OpenRouter with free models by default: `google/gemma-4-31b-it:free`, falling back to `z-ai/glm-5.3:free` when the first is busy (set `LLM_MODEL` and `LLM_FALLBACK` to change them). Free tiers may use prompts for training, which is fine here because the talker never sees a calendar.
+Connectors are created in the Fly dashboard so keys never pass through the script.
 
-Free model limits on OpenRouter, without buying credits: 20 requests a minute and 50 a day, shared by all three Sprites. One booking uses 9 model calls, and "read it back" or "ask why" use one each, so that is about five bookings a day. If every model is busy, the assistants post a plain neutral line instead and the booking carries on, because the votes never depend on the model.
+The model is any OpenAI compatible chat endpoint, reached through a Custom API connector with your key and Bearer auth. Set `LLM_MODEL` when deploying, and `LLM_PATH` if the chat path is not `/v1/chat/completions`. Check an endpoint before deploying with `LLM_URL=... LLM_MODEL=... LLM_KEY=... npm run llm-check`: it sends one real turn and runs the guard on the reply.
+
+OpenRouter free models also work (`LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free LLM_FALLBACK=z-ai/glm-5.3:free`), but are capped at 50 requests a day without credits, about five bookings. Either way, if the model is busy the assistants post a plain neutral line and the booking carries on, because the votes never depend on the model.
 
 Not yet checked against the live platform: the exact Sprites API path for a Sprite restoring its own checkpoint (`src/agent/platform.ts`, `restoreSelf`). It works against the local stand in.
 
