@@ -3,7 +3,7 @@ import type { Platform } from "./platform.ts";
 export type ConnIds = { llm: string; box: string; pinecone: string; deepgram: string };
 export type Providers = { llm: string; box: string; pinecone: string; deepgram: string };
 
-export function connFromEnv(env = process.env): { ids: ConnIds; providers: Providers; llmPath: string; model: string } {
+export function connFromEnv(env = process.env): { ids: ConnIds; providers: Providers; llmPath: string; model: string; fallback?: string } {
   return {
     ids: {
       llm: env.BC_CONN_LLM ?? "conn_llm",
@@ -19,6 +19,7 @@ export function connFromEnv(env = process.env): { ids: ConnIds; providers: Provi
     },
     llmPath: env.BC_LLM_PATH ?? "/v1/chat/completions",
     model: env.BC_LLM_MODEL ?? "llama3.2:3b",
+    fallback: env.BC_LLM_FALLBACK || undefined,
   };
 }
 
@@ -30,6 +31,8 @@ export function makeClients(pf: Platform, env = process.env) {
 
   async function chat(messages: Msg[], opts: { json?: boolean; temperature?: number; maxTokens?: number } = {}): Promise<string> {
     const body: Record<string, unknown> = { model: c.model, messages, temperature: opts.temperature ?? 0.7, max_tokens: opts.maxTokens ?? 220 };
+    // OpenRouter tries the next model when the first is busy or rate limited.
+    if (c.fallback) body.models = [c.model, c.fallback];
     if (opts.json) body.response_format = { type: "json_object" };
     const r = await pf.gateway(c.providers.llm, c.ids.llm, c.llmPath, json(body));
     if (!r.ok) throw new Error(`model ${r.status}: ${(await r.text()).slice(0, 200)}`);

@@ -6,7 +6,7 @@
 #
 # Before running, create these connections in the Fly dashboard (keys never pass through here)
 # and export their ids:
-#   CONN_LLM        an OpenAI compatible LLM (OpenRouter is the managed option)
+#   CONN_LLM        an OpenAI compatible LLM (OpenRouter; defaults to free models, 50 requests a day)
 #   CONN_SPRITES    a Custom API connection: base URL https://api.sprites.dev/v1, your Sprites token,
 #                   header auth "Bearer". Used for checkpoints and audit forks.
 #   CONN_PINECONE, CONN_DEEPGRAM                     optional
@@ -48,7 +48,7 @@ for p in "${PEOPLE[@]}"; do
   echo "#   owner link for $p: https://<$p url>/owner?key=$key   (keep it private)"
   box_conn="CONN_BOX_$p"; box_folder="BOX_FOLDER_$p"
   envs="--env BC_PLATFORM=sprites --env BC_NAME=$p --env BC_PEOPLE=$people_csv --env BC_OWNER_KEY=$key"
-  envs+=" --env BC_CONN_LLM=\${CONN_LLM:?} --env BC_LLM_PROVIDER=\${LLM_PROVIDER:-openrouter} --env BC_LLM_MODEL=\${LLM_MODEL:-meta-llama/llama-3.3-70b-instruct}"
+  envs+=" --env BC_CONN_LLM=\${CONN_LLM:?} --env BC_LLM_PROVIDER=\${LLM_PROVIDER:-openrouter} --env BC_LLM_MODEL=\${LLM_MODEL:-google/gemma-4-31b-it:free} --env BC_LLM_FALLBACK=\${LLM_FALLBACK:-z-ai/glm-5.3:free}"
   envs+=" --env BC_CONN_SPRITES=\${CONN_SPRITES:?} --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
   envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
   envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"
