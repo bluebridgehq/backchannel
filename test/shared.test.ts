@@ -21,3 +21,22 @@ test("all yes vote is zero only when everyone says yes", () => {
     assert.deepEqual(allYesResult(sumVectors(partials)), [true, false, false, false]);
   }
 });
+
+test("one no and two no give totals that look the same", () => {
+  const oneNo: bigint[] = [];
+  const twoNo: bigint[] = [];
+  for (let i = 0; i < 400; i++) {
+    oneNo.push(sumVectors([allYesInput([false]), allYesInput([true]), allYesInput([true])])[0]);
+    twoNo.push(sumVectors([allYesInput([false]), allYesInput([false]), allYesInput([true])])[0]);
+  }
+  const mean = (xs: bigint[]) => Number(xs.reduce((s, x) => s + x, 0n) / BigInt(xs.length)) / Number(P);
+  assert.ok(Math.abs(mean(oneNo) - 0.5) < 0.08);
+  assert.ok(Math.abs(mean(twoNo) - 0.5) < 0.08);
+  assert.ok(!oneNo.includes(0n) && !twoNo.includes(0n));
+});
+
+test("commitment ignores key order and changes with content", () => {
+  const s = "abc";
+  assert.equal(commitment(s, { a: 1, b: [2, 3] }), commitment(s, { b: [2, 3], a: 1 }));
+  assert.notEqual(commitment(s, { a: 1 }), commitment(s, { a: 2 }));
+});
