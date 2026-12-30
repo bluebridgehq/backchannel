@@ -1,0 +1,24 @@
+# Backchannel
+
+Your agent keeps your secrets, even from your friends' agents.
+
+Three friends want to plan New Year's Day in Lagos. Ada can spend 40,000 naira and does not want to say so. Bola cannot go out on New Year's Eve and does not want to explain why. Chidi just wants music. Each of them tells their own agent the truth, privately. The agents meet on a shared table, chat like friends, and agree on a plan that really fits everyone, without any agent learning anyone else's budget, dates or reasons.
+
+Each agent lives on its own Fly.io Sprite. There is no central server.
+
+## The rule it is built on
+
+**The part that talks never knows. The part that knows never talks.**
+
+Every agent has two halves:
+
+* **The talker** writes the friendly chat. It is given only public things: the goal, the options, the chat so far and the vote totals. It has no way to read its owner's limits (`src/agent/talker.ts` cannot import the vault, and a test checks every prompt it ever builds).
+* **The keeper** holds the owner's real limits and votes with them. It never writes chat. Its votes are split into random shares with the other agents, so only the total ever appears.
+
+On top of that:
+
+* **Secret votes.** "Can everyone do this plan?" is answered with additive secret sharing over a prime field. The total is zero only if everyone said yes, and a single no looks exactly like two. "How much would you like it?" scores are added up the same way.
+* **A guard on every message.** Before any line is posted, a rule based check blocks numbers near the budget, secret words, and talk about dates or money. If it fires, the table only sees that the agent held something back.
+* **A privacy floor.** If saying yes would let the others narrow down your budget too far, your agent steps back instead, and tells you why on your own page.
+* **Price probe defence.** Offering the same trip at many prices to find where the answer flips gets nowhere: each agent answers for at most two prices of the same trip and day.
+* **Sealed, auditable votes.** At the start every agent publishes a commitment to its instructions and takes a checkpoint. Afterwards anyone can ask for an audit: their agent forks the other agent's sealed checkpoint, the copy replays every vote against its own sealed instructions, and it answers only PASS or FAIL. The copy is then deleted. A fork refuses everything except the audit, so nobody can fork you to ask questions over and over.
