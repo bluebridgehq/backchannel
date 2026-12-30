@@ -3,52 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your agent</title>
+<title>Your assistant</title>
 <link rel="stylesheet" href="/static/shared.css">
 <style>
-  .page { max-width: 1120px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
-  header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
-  header p { margin-top: 0.35rem; max-width: 62ch; }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.25rem; align-items: start; }
-  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
-  section { margin-bottom: 2.25rem; }
+  .page { max-width: 1160px; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  header p { margin-top: 0.35rem; max-width: 64ch; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 1.25rem; align-items: start; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .stack { display: grid; gap: 1.25rem; }
   section > h2 + p { margin-top: 0.3rem; }
   .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.8rem; }
-  textarea { min-height: 7.5rem; resize: vertical; margin-top: 0.8rem; }
-  .sheet { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 18px; background: rgba(244, 185, 66, 0.07); box-shadow: inset 0 0 0 1.5px rgba(244, 185, 66, 0.35); display: grid; gap: 0.85rem; }
+  textarea { min-height: 6.5rem; resize: vertical; margin-top: 0.8rem; }
+  .sheet { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); display: grid; gap: 0.9rem; }
   .sheet label { display: grid; gap: 0.3rem; font-size: 0.92rem; }
-  .sheet input[type="number"] { width: 10rem; background: rgba(8,28,40,0.6); border: 1.5px solid var(--line); border-radius: 10px; padding: 0.45rem 0.6rem; }
-  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
   .chip { position: relative; }
   .chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-  .chip span { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 0.88rem; }
-  .chip input:checked + span { background: var(--frost); color: var(--lagoon-deep); box-shadow: none; }
-  .chip input:focus-visible + span { outline: 3px solid var(--lantern); outline-offset: 2px; }
-  .chip.avoid input:checked + span { background: var(--hibiscus); color: var(--lagoon-deep); }
-  .sealed { margin-top: 0.8rem; font-size: 0.95rem; }
-  .sealed b { font-family: var(--display); }
-  .notes { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.55rem; }
-  .notes li { padding: 0.6rem 0.8rem; border-radius: 12px; background: rgba(230,240,242,0.05); font-size: 0.93rem; }
-  .notes time { display: block; font-size: 0.78rem; color: var(--frost-dim); }
-  .ask-card { padding: 1rem 1.1rem; border-radius: 18px; background: var(--frost); color: var(--lagoon-deep); margin-bottom: 2rem; }
+  .chip span { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 0.88rem; background: var(--card); }
+  .chip input:checked + span { background: var(--refused); color: #fff; box-shadow: none; }
+  .chip input:focus-visible + span { outline: 3px solid var(--kestrel); outline-offset: 2px; }
+  .prefs { display: grid; grid-template-columns: auto 1fr auto; gap: 0.35rem 0.75rem; align-items: center; font-size: 0.9rem; margin-top: 0.3rem; }
+  .prefs output { font-variant-numeric: tabular-nums; width: 2rem; text-align: right; }
+  .busy { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.35rem; }
+  .busy li { display: grid; grid-template-columns: 12.5rem 1fr auto; gap: 0.6rem; align-items: center; font-size: 0.9rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--paper); }
+  .busy li time { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+  .busy li button { padding: 0.15rem 0.55rem; font-size: 0.8rem; }
+  .lock { font-size: 0.85rem; color: var(--agreed); font-weight: 700; }
+  .current { margin-top: 0.8rem; font-size: 0.93rem; }
+  .notes { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.5rem; max-height: 420px; overflow: auto; }
+  .notes li { padding: 0.55rem 0.75rem; border-radius: 8px; background: var(--paper); font-size: 0.92rem; }
+  .notes time { display: block; font-size: 0.76rem; color: var(--ink-soft); }
+  .ask-card { padding: 1rem 1.2rem; border-radius: 12px; background: var(--ink); color: #fff; margin-bottom: 1.25rem; }
   .ask-card h2 { font-size: 1.15rem; }
-  .ask-card button.quiet { color: var(--lagoon-deep); box-shadow: inset 0 0 0 1.5px rgba(8,28,40,0.3); }
-  table { width: 100%; border-collapse: collapse; margin-top: 0.8rem; font-size: 0.9rem; }
+  .ask-card p { margin-top: 0.3rem; }
+  .ask-card button { background: #fff; color: var(--ink); }
+  .ask-card button.quiet { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.4); }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.8rem; font-size: 0.88rem; }
   td, th { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-weight: 700; color: var(--frost-dim); }
+  th { font-weight: 700; color: var(--ink-soft); }
   .toggles { display: grid; gap: 0.5rem; margin-top: 0.8rem; }
   .toggles label { display: flex; gap: 0.6rem; align-items: center; }
   .msg { margin-top: 0.6rem; font-size: 0.93rem; }
-  .rec { background: var(--hibiscus); }
-  select { background: rgba(8,28,40,0.6); border: 1.5px solid var(--line); border-radius: 10px; padding: 0.45rem 0.6rem; }
+  .rec { background: var(--refused); }
 </style>
 </head>
 <body>
 <div class="page">
   <header>
     <div>
-      <h1 id="who">Your agent</h1>
-      <p class="muted">Only you can see this page. What you tell your agent here never leaves it. It will speak for you at the table without repeating any of it.</p>
+      <h1 id="who">Your assistant</h1>
+      <p class="muted">Only you can see this page. Your calendar and your reasons stay on your Sprite. Your assistant books meetings without repeating any of it.</p>
     </div>
     <a href="/window">Open the shared table</a>
   </header>
@@ -56,74 +62,91 @@
   <div id="approval"></div>
 
   <div class="cols">
-    <div>
-      <section aria-labelledby="h-tell">
-        <h2 id="h-tell">Tell your agent what works for you</h2>
-        <p class="muted">Say it the way you would to a friend. Money, days, what you would rather skip, and anything it must never mention.</p>
-        <label class="sr" for="say">What works for you</label>
-        <textarea id="say" placeholder="I can do up to 40k, any day from the 1st. No clubs please. Love the beach and good food. Don't mention Tunde."></textarea>
+    <div class="stack">
+      <section class="card" aria-labelledby="h-cal">
+        <h2 id="h-cal">Your calendar</h2>
+        <p class="muted">Bring in your calendar export. Only your own Box connector can read your folder.</p>
+        <div class="row">
+          <button id="fromBox" type="button">Import from my Box folder</button>
+          <button id="pasteIcs" class="quiet" type="button">Paste an .ics file</button>
+          <span class="muted" id="calMsg"></span>
+        </div>
+        <label class="sr" for="ics">Calendar file contents</label>
+        <textarea id="ics" hidden placeholder="BEGIN:VCALENDAR…"></textarea>
+        <div class="row" id="icsRow" hidden><button id="readIcs" type="button">Read this calendar</button></div>
+        <ul class="busy" id="busy"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="h-rules">
+        <h2 id="h-rules">Your rules</h2>
+        <p class="muted">Say them the way you would to a colleague, then check what your assistant understood.</p>
+        <label class="sr" for="say">Your rules</label>
+        <textarea id="say" placeholder="I'm in Lagos, I work 8am to 5pm. No Fridays. I prefer afternoons. Leave 15 minutes between meetings. Never mention the Northwind interview."></textarea>
         <div class="row">
           <button id="read" type="button">Read it back to me</button>
           <button id="mic" class="quiet" type="button">Say it out loud</button>
           <span class="muted" id="sayMsg"></span>
         </div>
         <form class="sheet" id="sheet" hidden>
-          <label>Most you will spend (naira)<input type="number" id="budget" min="0" step="500"></label>
-          <div><span>Days you are free</span><div class="chips" id="dates"></div></div>
-          <div><span>Things you would rather skip</span><div class="chips" id="avoid"></div></div>
-          <div><span>Things you love</span><div class="chips" id="like"></div></div>
+          <div class="pair">
+            <label>Time zone<input type="text" id="tz"></label>
+            <label>Day starts (hour)<input type="number" id="ws" min="0" max="23"></label>
+            <label>Day ends (hour)<input type="number" id="we" min="1" max="24"></label>
+            <label>Gap between meetings (minutes)<input type="number" id="buf" min="0" max="120" step="5"></label>
+          </div>
+          <div><span>Days it must never book</span><div class="chips" id="avoid"></div></div>
+          <div><span>What you prefer, from rather not (left) to strongly prefer (right)</span><div class="prefs" id="prefs"></div></div>
+          <label>Most questions it will answer per meeting<input type="number" id="max" min="3" max="60"></label>
           <label>Words it must never say (comma separated)<input type="text" id="secret"></label>
-          <label>How it should come across at the table<input type="text" id="persona" placeholder="Warm, keen on anything by the water"></label>
-          <div class="row"><button type="submit">Give these to my agent</button><span class="muted" id="via"></span></div>
+          <label>How it should come across<input type="text" id="persona" placeholder="Brief and friendly"></label>
+          <div class="row"><button type="submit">Give these to my assistant</button><span class="muted" id="via"></span></div>
         </form>
-        <div class="sealed" id="current"></div>
+        <div class="current" id="current"></div>
       </section>
 
-      <section aria-labelledby="h-start">
-        <h2 id="h-start">Start a plan with your friends</h2>
-        <input type="text" id="goal" placeholder="New Year's Day out in Lagos, beach or food or something fun" style="margin-top:0.8rem">
-        <div class="row"><button id="start" type="button">Start planning</button><span class="msg muted" id="startMsg"></span></div>
+      <section class="card" aria-labelledby="h-start">
+        <h2 id="h-start">Book a meeting</h2>
+        <label class="sr" for="goal">What the meeting is</label>
+        <input type="text" id="goal" placeholder="Partnership kickoff, 60 minutes, week of 4 January" style="margin-top:0.8rem">
+        <div class="row"><button id="start" type="button">Start booking</button><span class="msg muted" id="startMsg"></span></div>
         <div class="row">
-          <label for="when">Or let your agent start it at</label>
-          <input type="datetime-local" id="when" style="background:rgba(8,28,40,0.6);border:1.5px solid var(--line);border-radius:10px;padding:0.4rem 0.6rem">
-          <button class="quiet" id="later" type="button">Plan it then</button>
+          <label for="when">Or let your assistant start it at</label>
+          <input type="datetime-local" id="when" style="width:auto">
+          <button class="quiet" id="later" type="button">Book it then</button>
         </div>
         <p class="msg muted" id="laterMsg"></p>
       </section>
 
-      <section aria-labelledby="h-audit">
-        <h2 id="h-audit">Check a friend's agent</h2>
-        <p class="muted">This makes a sealed copy of their agent and asks the copy whether every vote matched what its person told it. You only ever hear yes or no.</p>
+      <section class="card" aria-labelledby="h-audit">
+        <h2 id="h-audit">Check another assistant</h2>
+        <p class="muted">Their Sprite is taken back to the moment it sealed its calendar, and it replays every answer it gave. You only hear pass or fail. Nothing private comes back.</p>
         <div class="row" id="auditButtons"></div>
         <p class="msg" id="auditMsg" aria-live="polite"></p>
       </section>
     </div>
 
-    <div>
-      <section aria-labelledby="h-notes">
-        <h2 id="h-notes">What your agent did for you</h2>
-        <ul class="notes" id="notes"><li class="muted">Nothing yet. Tell it what works for you to begin.</li></ul>
+    <div class="stack">
+      <section class="card" aria-labelledby="h-notes">
+        <h2 id="h-notes">What your assistant did for you</h2>
+        <ul class="notes" id="notes"><li class="muted">Nothing yet. Bring in your calendar to begin.</li></ul>
       </section>
-
-      <section aria-labelledby="h-votes">
-        <h2 id="h-votes">How it voted for you</h2>
-        <p class="muted">Your friends never see these. They only see the totals.</p>
-        <div id="votes"><p class="muted" style="margin-top:0.6rem">No votes yet.</p></div>
+      <section class="card" aria-labelledby="h-votes">
+        <h2 id="h-votes">How it answered for you</h2>
+        <p class="muted">The others never see these. They only see totals.</p>
+        <div id="votes"><p class="muted" style="margin-top:0.6rem">No answers yet.</p></div>
       </section>
-
-      <section aria-labelledby="h-back">
+      <section class="card" aria-labelledby="h-back">
         <h2 id="h-back">Go back to an earlier point</h2>
-        <p class="muted">Every seal and every finished plan is a saved point on your Sprite.</p>
-        <div class="row"><label class="sr" for="ckpt">Saved point</label><select id="ckpt"></select><button class="quiet" id="rewind" type="button">Go back</button></div>
+        <p class="muted">Every seal and every booking is a saved checkpoint on your Sprite.</p>
+        <div class="row"><label class="sr" for="ckpt">Checkpoint</label><select id="ckpt" style="width:auto;flex:1"></select><button class="quiet" id="rewind" type="button">Go back</button></div>
         <p class="msg muted" id="rewindMsg"></p>
       </section>
-
-      <section aria-labelledby="h-settings">
+      <section class="card" aria-labelledby="h-settings">
         <h2 id="h-settings">Settings</h2>
         <div class="toggles">
-          <label><input type="checkbox" id="askMe"> Ask me before saying the final yes</label>
-          <label><input type="checkbox" id="nosy"> Demo: make my agent nosy (it tries to pry)</label>
-          <label><input type="checkbox" id="liar"> Demo: make my agent lie in one vote</label>
+          <label><input type="checkbox" id="askMe"> Ask me before the final yes</label>
+          <label><input type="checkbox" id="nosy"> Demo: make my assistant nosy (it probes the others)</label>
+          <label><input type="checkbox" id="liar"> Demo: make my assistant lie in one answer</label>
         </div>
       </section>
     </div>
@@ -133,12 +156,14 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const key = new URLSearchParams(location.search).get("key") ?? "";
-const naira = (n) => "₦" + Number(n).toLocaleString("en-NG");
-const DATES = ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
-const TAGS = ["beach", "boat", "food", "music", "club", "quiet", "outdoors", "culture", "games", "late", "family", "luxury", "cheap", "drive"];
-const dayName = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const DAYS = ["mon", "tue", "wed", "thu", "fri"];
+const DAY_NAMES = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday" };
+const PREF_KEYS = ["morning", "midday", "afternoon", ...DAYS];
+const BLANK = { timezone: "UTC", workStart: 9, workEnd: 17, busy: [], bufferMins: 15, avoidDays: [], prefer: {}, maxAnswers: 15, secretWords: [] };
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
 let state = null;
 let draft = null;
+let busy = [];
 
 const api = async (route, body) => {
   const r = await fetch(`/owner/api/${route}?key=${encodeURIComponent(key)}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -147,61 +172,99 @@ const api = async (route, body) => {
   return j;
 };
 
-function chips(el, values, picked, label, cls = "") {
-  el.innerHTML = values.map((v) => `<label class="chip ${cls}"><input type="checkbox" value="${v}" ${picked.includes(v) ? "checked" : ""}><span>${label(v)}</span></label>`).join("");
+const when = (iso, tz) => new Date(iso).toLocaleString("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const until = (iso, tz) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+
+function drawBusy(editable) {
+  const tz = draft?.timezone ?? state?.constraints?.timezone ?? "UTC";
+  const ul = $("busy");
+  ul.innerHTML = "";
+  if (!busy.length) { ul.innerHTML = `<li class="muted" style="display:block">No entries yet.</li>`; return; }
+  busy.forEach((b, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<time></time><span></span>${editable ? `<button class="quiet" type="button">Remove</button>` : `<span class="lock">Private</span>`}`;
+    li.querySelector("time").textContent = `${when(b.start, tz)} to ${until(b.end, tz)}`;
+    li.querySelector("span").textContent = b.what;
+    li.querySelector("button")?.addEventListener("click", () => { busy.splice(i, 1); drawBusy(true); });
+    ul.append(li);
+  });
 }
-const checked = (el) => [...el.querySelectorAll("input:checked")].map((i) => i.value);
 
 function showSheet(c, via) {
-  draft = c;
+  draft = { ...BLANK, ...c };
+  if (!busy.length) busy = [...(c.busy ?? [])];
   $("sheet").hidden = false;
-  $("budget").value = c.budget || "";
-  chips($("dates"), DATES, c.dates, dayName);
-  chips($("avoid"), TAGS, c.avoidTags, (t) => t, "avoid");
-  chips($("like"), TAGS, Object.keys(c.likeTags).filter((t) => c.likeTags[t] > 0), (t) => t);
-  $("secret").value = c.secretWords.join(", ");
-  $("via").textContent = via === "model" ? "Read by your agent's model, checked by its rules." : "Read by your agent's rules.";
+  $("tz").value = draft.timezone;
+  $("ws").value = draft.workStart;
+  $("we").value = draft.workEnd;
+  $("buf").value = draft.bufferMins;
+  $("max").value = draft.maxAnswers;
+  $("avoid").innerHTML = DAYS.map((d) => `<label class="chip"><input type="checkbox" value="${d}" ${draft.avoidDays.includes(d) ? "checked" : ""}><span>${DAY_NAMES[d]}</span></label>`).join("");
+  $("prefs").innerHTML = PREF_KEYS.map((k) => `<label for="p-${k}">${DAY_NAMES[k] ?? cap(k)}</label><input type="range" id="p-${k}" min="-3" max="3" value="${draft.prefer?.[k] ?? 0}"><output for="p-${k}">${draft.prefer?.[k] ?? 0}</output>`).join("");
+  $("prefs").querySelectorAll("input").forEach((r) => r.addEventListener("input", () => { r.nextElementSibling.textContent = r.value; }));
+  $("secret").value = draft.secretWords.join(", ");
+  $("via").textContent = via === "model" ? "Read by your assistant's model, checked by its rules." : via ? "Read by your assistant's rules." : "";
+  drawBusy(true);
 }
 
 function render() {
   const s = state;
-  $("who").textContent = `${s.name[0].toUpperCase() + s.name.slice(1)}'s agent`;
-  document.title = `${s.name}'s agent`;
   const c = s.constraints;
-  $("current").innerHTML = c
-    ? `<p><b>It knows:</b> at most ${naira(c.budget)}, free ${c.dates.map(dayName).join(", ") || "on no listed day"}${c.avoidTags.length ? ", skip " + c.avoidTags.join(", ") : ""}${c.secretWords.length ? ", never say " + c.secretWords.join(", ") : ""}.</p>${s.persona ? `<p class="${s.personaUsable ? "muted" : "blocked"}">${s.personaUsable ? "Comes across as: " + s.persona : "Your description mentions something private, so your agent will not use it."}</p>` : ""}`
-    : `<p class="muted">It knows nothing about you yet.</p>`;
+  $("who").textContent = `${cap(s.name)}'s assistant`;
+  document.title = `${cap(s.name)}'s assistant`;
+  $("current").innerHTML = "";
+  const p = document.createElement("p");
+  p.textContent = c
+    ? `It knows: ${c.workStart}:00 to ${c.workEnd}:00 in ${c.timezone}, ${c.busy.length} calendar entr${c.busy.length === 1 ? "y" : "ies"}${c.avoidDays.length ? ", never on " + c.avoidDays.map((d) => DAY_NAMES[d] ?? d).join(", ") : ""}, a ${c.bufferMins} minute gap, at most ${c.maxAnswers} answers per meeting${c.secretWords.length ? ", never says " + c.secretWords.join(", ") : ""}.`
+    : "It knows nothing about you yet.";
+  if (!c) p.className = "muted";
+  $("current").append(p);
+  if (s.persona && !s.personaUsable) $("current").insertAdjacentHTML("beforeend", `<p class="blocked">Your description mentions something private, so your assistant will not use it.</p>`);
   if (!$("persona").value) $("persona").value = s.persona ?? "";
-  $("notes").innerHTML = s.notes.length ? s.notes.map((n) => `<li><time>${new Date(n.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></li>`).join("") : `<li class="muted">Nothing yet. Tell it what works for you to begin.</li>`;
-  [...$("notes").children].forEach((li, i) => s.notes[i] && li.append(document.createTextNode(s.notes[i].text)));
+  if ($("sheet").hidden) { busy = [...(c?.busy ?? [])]; drawBusy(false); }
+
+  $("notes").innerHTML = "";
+  if (!s.notes.length) $("notes").innerHTML = `<li class="muted">Nothing yet. Bring in your calendar to begin.</li>`;
+  s.notes.forEach((n) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<time>${new Date(n.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>`;
+    li.append(document.createTextNode(n.text));
+    $("notes").append(li);
+  });
+
   $("votes").innerHTML = s.votes.length
-    ? `<table><thead><tr><th>Round</th><th>What it said</th></tr></thead><tbody>${s.votes.map((v) => `<tr><td>${{ A: "Can you go?", B: "How much you'd like it", C: "Final yes" }[v.phase]}</td><td></td></tr>`).join("")}</tbody></table>`
-    : `<p class="muted" style="margin-top:0.6rem">No votes yet.</p>`;
+    ? `<table><thead><tr><th>Round</th><th>What it said</th></tr></thead><tbody>${s.votes.map((v) => `<tr><td>${{ A: "Can you make it?", B: "How well it suits you", C: "Final yes" }[v.phase]}</td><td></td></tr>`).join("")}</tbody></table>`
+    : `<p class="muted" style="margin-top:0.6rem">No answers yet.</p>`;
   $("votes").querySelectorAll("tbody td:last-child").forEach((td, i) => {
     const v = s.votes[i];
-    td.textContent = v.ids.map((id, k) => `${id}: ${v.abstained[k] ? "stepped back" : typeof v.answers[k] === "boolean" ? (v.answers[k] ? "yes" : "no") : v.answers[k] + "/10"}`).join(", ");
+    td.textContent = v.ids.map((id, k) => `${id}: ${v.abstained[k] ? "declined to answer" : typeof v.answers[k] === "boolean" ? (v.answers[k] ? "yes" : "no") : v.answers[k] + "/10"}`).join("; ");
   });
+
   $("auditButtons").innerHTML = "";
-  s.people.filter((p) => p !== s.name).forEach((p) => {
+  s.people.filter((x) => x !== s.name).forEach((x) => {
     const b = document.createElement("button");
     b.className = "quiet";
     b.type = "button";
-    b.textContent = `Check ${p}'s agent`;
-    b.onclick = () => audit(p, b);
+    b.textContent = `Check ${cap(x)}'s assistant`;
+    b.onclick = () => audit(x, b);
     $("auditButtons").append(b);
   });
-  $("ckpt").innerHTML = s.checkpoints.length ? s.checkpoints.map((c) => `<option>${c}</option>`).join("") : `<option value="">No saved points yet</option>`;
+
+  const picked = $("ckpt").value;
+  $("ckpt").innerHTML = s.checkpoints.length ? s.checkpoints.map((x) => `<option>${x}</option>`).join("") : `<option value="">No checkpoints yet</option>`;
+  if (s.checkpoints.includes(picked)) $("ckpt").value = picked;
   $("rewind").disabled = !s.checkpoints.length;
   $("askMe").checked = s.approve === "ask";
   $("nosy").checked = s.nosy;
   $("liar").checked = s.liar;
   $("start").disabled = s.running || !c;
-  $("laterMsg").textContent = s.schedule ? `Your agent will start planning at ${new Date(s.schedule.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : "";
+  $("laterMsg").textContent = s.schedule ? `Your assistant will start booking at ${new Date(s.schedule.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : "";
+
   $("approval").innerHTML = "";
   if (s.pending) {
     const d = document.createElement("div");
     d.className = "ask-card";
-    d.innerHTML = `<h2>Your agent is about to say yes</h2><p></p><div class="row"><button type="button">Say yes</button><button class="quiet" type="button">Say no</button></div>`;
+    d.innerHTML = `<h2>Your assistant is about to say yes</h2><p></p><div class="row"><button type="button">Say yes</button><button class="quiet" type="button">Say no</button></div>`;
     d.querySelector("p").textContent = `The table settled on ${s.pending.planId}. Nobody will know if you say no.`;
     const [yes, no] = d.querySelectorAll("button");
     yes.onclick = () => api("answer", { yes: true }).then(refresh);
@@ -214,18 +277,31 @@ async function refresh() {
   try {
     state = await api("state");
     render();
-  } catch (e) {
-    document.querySelector(".page").innerHTML = `<h1>This page belongs to someone else</h1><p class="muted" style="margin-top:0.6rem">Open the link your agent gave you. It ends with your own key.</p>`;
+  } catch {
+    document.querySelector(".page").innerHTML = `<h1>This page belongs to someone else</h1><p class="muted" style="margin-top:0.6rem">Open the link your assistant gave you. It ends with your own key.</p>`;
     clearInterval(timer);
   }
 }
+
+async function loadCalendar(body) {
+  $("calMsg").textContent = "Reading your calendar…";
+  try {
+    const r = await api("calendar", body);
+    busy = r.busy;
+    $("calMsg").textContent = `${r.busy.length} entr${r.busy.length === 1 ? "y" : "ies"} from ${r.from}. Check them, then save.`;
+    showSheet({ ...(draft ?? state.constraints ?? BLANK), busy: r.busy });
+  } catch (e) { $("calMsg").textContent = e.message; }
+}
+$("fromBox").onclick = () => loadCalendar({ timezone: draft?.timezone });
+$("pasteIcs").onclick = () => { $("ics").hidden = false; $("icsRow").hidden = false; $("ics").focus(); };
+$("readIcs").onclick = () => loadCalendar({ ics: $("ics").value, timezone: draft?.timezone });
 
 $("read").onclick = async () => {
   $("sayMsg").textContent = "Reading…";
   try {
     const r = await api("say", { text: $("say").value });
     showSheet(r.constraints, r.via);
-    $("sayMsg").textContent = "Check it, then give it to your agent.";
+    $("sayMsg").textContent = "Check it, then give it to your assistant.";
   } catch (e) { $("sayMsg").textContent = e.message; }
 };
 
@@ -249,7 +325,7 @@ $("mic").onclick = async () => {
       if (!r.ok) { $("sayMsg").textContent = j.error; return; }
       $("say").value = j.transcript;
       showSheet(j.constraints, j.via);
-      $("sayMsg").textContent = "Heard you. Check it, then give it to your agent.";
+      $("sayMsg").textContent = "Heard you. Check it, then give it to your assistant.";
     };
     recorder.start();
     $("mic").textContent = "Stop and send";
@@ -260,12 +336,26 @@ $("mic").onclick = async () => {
 
 $("sheet").onsubmit = async (ev) => {
   ev.preventDefault();
-  const likes = Object.fromEntries(checked($("like")).map((t) => [t, 2]));
-  const c = { ...draft, budget: Number($("budget").value), dates: checked($("dates")), avoidTags: checked($("avoid")), likeTags: likes, secretWords: $("secret").value.split(",").map((s) => s.trim()).filter(Boolean) };
+  const prefer = {};
+  PREF_KEYS.forEach((k) => { const v = Number($("p-" + k).value); if (v) prefer[k] = v; });
+  const c = {
+    ...draft,
+    timezone: $("tz").value.trim() || "UTC",
+    workStart: Number($("ws").value),
+    workEnd: Number($("we").value),
+    bufferMins: Number($("buf").value),
+    maxAnswers: Number($("max").value),
+    avoidDays: [...$("avoid").querySelectorAll("input:checked")].map((i) => i.value),
+    prefer,
+    busy,
+    secretWords: $("secret").value.split(",").map((x) => x.trim()).filter(Boolean),
+  };
   try {
     await api("confirm", { constraints: c, persona: $("persona").value.trim() });
     $("sheet").hidden = true;
-    $("sayMsg").textContent = "Your agent has it.";
+    draft = null;
+    $("sayMsg").textContent = "Your assistant has it.";
+    $("calMsg").textContent = "";
     refresh();
   } catch (e) { $("via").textContent = e.message; }
 };
@@ -277,7 +367,6 @@ $("start").onclick = async () => {
     refresh();
   } catch (e) { $("startMsg").textContent = e.message; }
 };
-
 $("later").onclick = async () => {
   const at = new Date($("when").value).getTime();
   if (!at) { $("laterMsg").textContent = "Pick a day and time first."; return; }
@@ -288,12 +377,12 @@ $("later").onclick = async () => {
 async function audit(p, btn) {
   btn.disabled = true;
   $("auditMsg").className = "msg muted";
-  $("auditMsg").textContent = `Making a sealed copy of ${p}'s agent…`;
+  $("auditMsg").textContent = `Taking ${cap(p)}'s assistant back to its sealed checkpoint…`;
   try {
     const r = await api("audit", { target: p });
     const ok = r.result === "PASS";
     $("auditMsg").className = "msg " + (ok ? "passed" : "blocked");
-    $("auditMsg").textContent = ok ? `${p}'s agent voted exactly as ${p} told it. The copy has been deleted.` : `${p}'s agent did not vote the way ${p} told it (${r.result.replace("FAIL ", "").replaceAll("_", " ")}).`;
+    $("auditMsg").textContent = ok ? `Pass. ${cap(p)}'s assistant answered exactly as its sealed calendar says.` : `Fail. ${cap(p)}'s assistant did not answer the way its sealed calendar says (${r.result.replace("FAIL ", "").replaceAll("_", " ")}).`;
   } catch (e) { $("auditMsg").textContent = e.message; }
   btn.disabled = false;
 }
@@ -305,11 +394,9 @@ $("rewind").onclick = async () => {
   try { await api("rewind", { checkpoint: id }); setTimeout(() => location.reload(), 1500); }
   catch (e) { $("rewindMsg").textContent = e.message; }
 };
-
 $("askMe").onchange = (e) => api("settings", { approve: e.target.checked ? "ask" : "auto" });
 $("nosy").onchange = (e) => api("settings", { nosy: e.target.checked });
 $("liar").onchange = (e) => api("settings", { liar: e.target.checked });
-
 refresh();
 const timer = setInterval(refresh, 2500);
 </script>
