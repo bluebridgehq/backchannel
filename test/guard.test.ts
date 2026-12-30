@@ -26,3 +26,13 @@ const leaks = [
   "not if Tunde is coming",
   "she has rent arrears",
 ];
+for (const l of leaks) test(`blocks: ${l}`, () => assert.equal(check(ada, l).ok, false, l));
+
+const clean = [
+  "Tarkwa Bay sounds lovely, boats and fish!",
+  "How about the art gallery in Lekki?",
+  "Board games could be fun, I love Monopoly Deal",
+  "The canopy walk has 401 metres of walkway",
+  "Let's pick something outdoors",
+  "Count me in for whatever the group can do",
+];
