@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Sets up Backchannel on Fly.io Sprites 2. Prints every command first; pass --run to execute.
+#
+#   ORG=my-org deploy/sprites.sh          # print only
+#   ORG=my-org deploy/sprites.sh --run    # do it (needs flyctl 0.5.34+, `fly auth login`, SPRITES_TOKEN)
+#
+# Before running, create these connections in the Fly dashboard (keys never pass through here)
+# and export their ids:
+#   CONN_LLM        an OpenAI compatible LLM (OpenRouter is the managed option)
+#   CONN_SPRITES    a Custom API connection: base URL https://api.sprites.dev/v1, your Sprites token,
+#                   header auth "Bearer". Used for checkpoints and audit forks.
+#   CONN_PINECONE, CONN_DEEPGRAM                     optional
+#   CONN_BOX_ada, CONN_BOX_bola, CONN_BOX_chidi      optional, one Box connection per person
+#   BOX_FOLDER_ada, BOX_FOLDER_bola, BOX_FOLDER_chidi, BOX_FOLDER_SHARED   Box folder ids
+#
+# Free plan note: the free plan allows 3 Sprites in total, forks included. The audit and the
+# nosy agent's fork replay each need a fourth Sprite for a few seconds, so they answer
+# 402 free_plan_limit unless the org is on a paid plan.
+set -euo pipefail
+
+ORG="${ORG:?set ORG to your Fly org}"
+PEOPLE=(${PEOPLE:-ada bola chidi})
+API="https://api.sprites.dev/v1"
+HDR="-H \"Authorization: Bearer \$SPRITES_TOKEN\" -H 'Sprites-Api-Version: 2026-12-01' -H 'content-type: application/json'"
+RUN=0
+[[ "${1:-}" == "--run" ]] && RUN=1
+
+say() { printf '\n# %s\n' "$*"; }
+do_() {
+  printf '%s\n' "$*"
+  if [[ $RUN == 1 ]]; then eval "$@"; fi
+}
+
+cd "$(dirname "$0")/.."
+people_csv=$(IFS=,; echo "${PEOPLE[*]}")
+
+say "0. Pack the app (the repo is private, so the Sprites get a tarball instead of a clone)"
+do_ "git archive --format=tar.gz -o /tmp/backchannel.tar.gz HEAD"
+
+say "1. One Sprite per person, named exactly after them (an agent whose hostname differs from its name acts as an audit copy)"
+for p in "${PEOPLE[@]}"; do
+  do_ "fly sprites create -o $ORG $p --label backchannel --label person-$p --skip-console"
+done
+
+say "2. Install the app, check Node, and register the two services"
+for p in "${PEOPLE[@]}"; do
+  key=$(openssl rand -hex 12)
+  echo "#   owner link for $p: https://<$p url>/owner?key=$key   (keep it private)"
+  box_conn="CONN_BOX_$p"; box_folder="BOX_FOLDER_$p"
+  envs="--env BC_PLATFORM=sprites --env BC_NAME=$p --env BC_PEOPLE=$people_csv --env BC_OWNER_KEY=$key"
+  envs+=" --env BC_CONN_LLM=\${CONN_LLM:?} --env BC_LLM_PROVIDER=\${LLM_PROVIDER:-openrouter} --env BC_LLM_MODEL=\${LLM_MODEL:-meta-llama/llama-3.3-70b-instruct}"
+  envs+=" --env BC_CONN_SPRITES=\${CONN_SPRITES:?} --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
+  envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
+  envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"
+  if [[ $p == chidi ]]; then envs+=" --env BC_ATTACK_TARGET=ada --env BC_ATTACK_BOX_CONN=\${CONN_BOX_ada:-} --env BC_ATTACK_BOX_FOLDER=\${BOX_FOLDER_ada:-}"; fi
+  do_ "fly sprites file push -o $ORG -s $p /tmp/backchannel.tar.gz /tmp/backchannel.tar.gz"
+  do_ "fly sprites exec -o $ORG -s $p -- sh -lc 'mkdir -p /home/sprite/app && tar -xzf /tmp/backchannel.tar.gz -C /home/sprite/app && node --version'"
+  do_ "fly sprites services register -o $ORG $p http --port 8080 --protocol http --restart always --cwd /home/sprite/app $envs -- node --experimental-strip-types src/agent/server.ts"
+  do_ "fly sprites services register -o $ORG $p peer --port 8081 --protocol http --restart always --cwd /home/sprite/app --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081 -- node --experimental-strip-types src/agent/relay.ts"
+  do_ "fly sprites config update -o $ORG $p --url-auth public"
+done
+
+say "3. Grants: agents may reach each other's peer service, nothing else (no grant for http or sprite.exec)"
+do_ "fly sprites grants create -o $ORG bc-peer --service peer --source-label backchannel --target-label backchannel"
+
+say "4. Egress: deny everything; the connector gateway is internal, so it keeps working"
+for p in "${PEOPLE[@]}"; do
+  do_ "curl -fsS -X POST $API/sprites/$p/policy/network $HDR -d '{\"rules\":[{\"domain\":\"*\",\"action\":\"deny\"}]}'"
+done
+
+say "5. Connector policies: Box is per person, the rest are shared by the label"
+cat <<TXT
+#   For each CONN_BOX_<name>:
+#     curl -X PUT $API/oauth/connections/\$CONN_BOX_<name> ... -d '{"access_policy":{"sprite_labels":["person-<name>"],
+#       "allowed_endpoints":["/2.0/folders/<their folder>*","/2.0/folders/<shared folder>*","/2.0/files/content"]}}'
+#   CONN_LLM, CONN_SPRITES, CONN_PINECONE, CONN_DEEPGRAM: {"access_policy":{"sprite_labels":["backchannel"]}}
+TXT
+
+say "6. A daily wake so scheduled plans start while the Sprites sleep"
+for p in "${PEOPLE[@]}"; do
+  do_ "fly sprites automations create -o $ORG $p daily-wake --cron '0 9 * * *' --timezone Africa/Lagos --wake"
+done
+
+say "Done. Open https://<ada url>/window to watch, and each owner link to talk to your own agent."
