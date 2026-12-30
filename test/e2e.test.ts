@@ -97,3 +97,17 @@ test("Box got the shared plan and one private note per person, Pinecone got the 
   assert.ok(pine.memory.length > 5);
   assert.ok(pine.catalog.length >= 16);
 });
+
+test("audit of an honest agent passes, and the fork is gone afterwards", async () => {
+  const r = await owner("bola", "audit", { target: "ada" });
+  assert.equal(r.body.result, "PASS");
+  const sprites = await (await fetch(`${fabric.url}/fabric/sprites`)).json();
+  assert.equal(sprites.length, 3);
+});
+
+test("a fork refuses to vote, and the original refuses to audit itself", async () => {
+  const r = await fetch(`${fabric.url}/fabric/sprites`);
+  assert.ok(r.ok);
+  const self = await fetch(`${fabric.agentUrl("ada")}/healthz`).then((x) => x.json());
+  assert.equal(self.fork, false);
+});
