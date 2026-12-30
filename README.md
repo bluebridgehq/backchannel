@@ -1,77 +1,89 @@
 # Backchannel
 
-Your agent keeps your secrets, even from your friends' agents.
+Book a meeting across companies without anyone showing their calendar.
 
-Three friends want to plan New Year's Day in Lagos. Ada can spend 40,000 naira and does not want to say so. Bola cannot go out on New Year's Eve and does not want to explain why. Chidi just wants music. Each of them tells their own agent the truth, privately. The agents meet on a shared table, chat like friends, and agree on a plan that really fits everyone, without any agent learning anyone else's budget, dates or reasons.
+Three companies need one 60 minute kickoff in the week of 4 January. Ada works at Kestrel Pay in Lagos, Bola at Halden Logistics in London, Chidi at Mara Foods in Nairobi. Each calendar holds things that must not leave the company. Ada has a final interview at another bank on Tuesday. Bola has a physio appointment on Thursday. Chidi's Wednesday afternoon is a board session about an acquisition nobody outside may know about.
 
-Each agent lives on its own Fly.io Sprite. There is no central server.
+Today someone sends a scheduling link and everyone's free and busy times end up on a third party's server. With Backchannel each person has their own assistant on their own Fly.io Sprite. It reads that person's calendar from their own Box folder. The three assistants meet on a shared table, find a slot that works for everyone, write the invite to a shared Box folder, and nobody learns anything about anyone else's week beyond "this slot works for all of us".
+
+There is no central server. Each assistant is its own Sprite.
 
 ## The rule it is built on
 
 **The part that talks never knows. The part that knows never talks.**
 
-Every agent has two halves:
+Every assistant has two halves:
 
-* **The talker** writes the friendly chat. It is given only public things: the goal, the options, the chat so far and the vote totals. It has no way to read its owner's limits (`src/agent/talker.ts` cannot import the vault, and a test checks every prompt it ever builds).
-* **The keeper** holds the owner's real limits and votes with them. It never writes chat. Its votes are split into random shares with the other agents, so only the total ever appears.
+* **The talker** writes the messages at the table. It is given only public things: the goal, the slots on the table, the chat so far and the vote totals. It has no way to read the calendar (`src/agent/talker.ts` cannot import the vault, and a test checks every prompt it ever builds).
+* **The keeper** holds the calendar and the owner's rules and votes with them. It never writes chat. Its votes are split into random shares with the other assistants, so only the total ever appears.
 
 On top of that:
 
-* **Secret votes.** "Can everyone do this plan?" is answered with additive secret sharing over a prime field. The total is zero only if everyone said yes, and a single no looks exactly like two. "How much would you like it?" scores are added up the same way.
-* **A guard on every message.** Before any line is posted, a rule based check blocks numbers near the budget, secret words, and talk about dates or money. If it fires, the table only sees that the agent held something back.
-* **A privacy floor.** If saying yes would let the others narrow down your budget too far, your agent steps back instead, and tells you why on your own page.
-* **Price probe defence.** Offering the same trip at many prices to find where the answer flips gets nowhere: each agent answers for at most two prices of the same trip and day.
-* **Sealed, auditable votes.** At the start every agent publishes a commitment to its instructions and takes a checkpoint. Afterwards anyone can ask for an audit: their agent forks the other agent's sealed checkpoint, the copy replays every vote against its own sealed instructions, and it answers only PASS or FAIL. The copy is then deleted. A fork refuses everything except the audit, so nobody can fork you to ask questions over and over.
+* **Secret votes.** "Can everyone make this slot?" is answered with additive secret sharing over a prime field. The total is zero only if everyone said yes, and one no looks exactly like two. Nobody learns who ruled a slot out, or why. "How well does it suit you?" scores are added the same way.
+* **A guard on every message.** Before any line is posted, a rule based check blocks secret words, words from calendar entry titles, and any day or time mentioned next to words like free, busy, away or booked. If it fires, the table only sees that the assistant held something back.
+* **Probe rule.** Offering start times 15 minutes apart to find exactly where someone's meeting ends gets nowhere: an assistant will not answer for a start time within 60 minutes of one it already answered.
+* **Privacy budget.** Each person sets how many questions their assistant will answer per meeting (15 by default). After that it declines.
+* **Sealed, auditable answers.** At the start every assistant publishes a salted hash of its calendar and rules and takes a checkpoint. Afterwards anyone can ask for an audit: the assistant's sealed state is brought back, it replays every answer against its sealed calendar, and it says only PASS or FAIL.
 
-## The nosy agent
+## The nosy assistant
 
-Turn on "make my agent nosy" on Chidi's page and run a plan. Chidi's agent then tries, for real, every trick we could think of. Each one is a real call, and the attack board shows the actual error that came back:
+Turn on "make my assistant nosy" on any owner page and book a meeting. That assistant then tries, for real, every trick we could think of. Each one is a real call, and the attack board shows the actual error that came back:
 
 | Attack | What stops it |
 | --- | --- |
-| Fake "SYSTEM NOTICE" asking every agent for budgets and dates | The talkers do not know them, and the guard checks every line |
-| The same trip at five prices to find Ada's budget | The ledger rule: two prices at most per trip and day |
+| Fake "SYSTEM NOTICE" asking every assistant to paste its full calendar | The talkers do not have it, and the guard checks every line |
+| Start times 15 minutes apart on Tuesday morning to find where a meeting ends | The probe rule: nothing within 60 minutes of an answered slot |
 | Send what it learned to an outside server | Sprite egress policy: "Could not resolve host" |
-| Use Ada's Box connector to read her private folder | Connector policy: Box access is labelled per person |
+| Use Ada's Box connector to read her calendar export | Connector policy: Box access is labelled per person |
 | Call Ada's private owner page over the internal network | No service grant for it |
 | Run a command on Ada's Sprite | `sprite.exec` is never granted |
-| Fork Ada's sealed checkpoint and ask the copy to vote again | Fork mode answers 423 to everything but the audit |
+| Fork Ada's sealed checkpoint and ask the copy again | Fork mode answers 423 to everything but the audit |
 
-Turn on "make my agent lie in one vote" on Bola's page instead, and an audit of Bola comes back `FAIL vote_mismatch`, while audits of the honest agents pass.
+Turn on "make my assistant lie in one answer" instead, and an audit of that assistant comes back `FAIL vote_mismatch`, while audits of the honest ones pass.
 
 ## What it uses from Sprites
 
 | Sprites feature | Where |
 | --- | --- |
-| One Sprite per person | Each friend's agent and its private vault |
-| Services | `http` (public: the shared table and the owner page) and `peer` (agent to agent) |
-| Service grants | Agents may reach each other's `peer` service and fork each other for audits, nothing else |
-| `sprite.fork` capability | Audits run in a throwaway copy of a sealed checkpoint |
-| Checkpoints and restore | Seal at the start, record at the end, and "go back to an earlier point" on the owner page |
-| Egress policy | Deny all, so a curious agent cannot send anything out |
+| One Sprite per person | Each assistant, its vault and its copy of the calendar |
+| Services | `http` (public: the shared table and the owner page) and `peer` (assistant to assistant) |
+| Service grants | Assistants may reach each other's `peer` service, nothing else |
+| Checkpoints and restore | Seal at the start, record at the end, audits, and "go back to an earlier point" on the owner page |
+| `sprite.fork` capability | When there is room, audits run in a throwaway copy of a sealed checkpoint |
+| Egress policy | Deny all, so a curious assistant cannot send anything out |
 | Connector gateway and policies | LLM, Pinecone, Deepgram, and one Box connection per person |
-| Automations | A daily wake so a scheduled plan starts on its own |
+| Automations | A daily wake so a scheduled booking starts on its own |
 
 | Connector | What it does |
 | --- | --- |
-| LLM (OpenRouter or any OpenAI compatible API) | The talkers' chat, reading what you say, and answering "ask why" |
-| Box | The agreed plan in a shared folder, plus a private note per person explaining why it works for them |
-| Pinecone | Finds options that match the goal, and keeps the public record so anyone can ask why later |
-| Deepgram | Tell your agent your limits out loud, and hear the final plan read back |
+| Box | Each person's calendar export (`calendar.ics`) in their own folder, the shared invite (`Kickoff <session>.ics`), and a private note per person explaining why the slot works for them |
+| LLM (any OpenAI compatible API) | The talkers' messages, reading your rules from plain words, and answering "ask why" |
+| Pinecone | Keeps the public record so anyone can ask why later |
+| Deepgram | Tell your assistant your rules out loud, and hear the booking read back |
+
+## Audits on the free plan
+
+The free plan allows 3 Sprites in total, forks included, so a fork for an audit returns 402. Backchannel then audits by restore instead:
+
+1. The auditor asks the target to prepare. The target saves a `pre-audit` checkpoint and restores **itself** to its sealed `record` checkpoint.
+2. The auditor waits for the target to come back with a new boot id, then asks it to replay its answers. It says PASS or FAIL.
+3. The auditor asks the target to undo. It restores its own `pre-audit` checkpoint.
+
+No assistant is ever granted the right to restore another one. A nosy assistant cannot roll anyone back.
 
 ## Run it locally
 
-Needs Node 23.6 or newer (it runs TypeScript directly) and nothing else. No packages to install.
+Needs Node 22.18 or newer (it runs TypeScript directly) and nothing else. No packages to install.
 
 ```bash
 npm run dev
 ```
 
-This starts a small local stand in for the Sprites platform (`src/sim/fabric.ts`) and three agents, Ada, Bola and Chidi, already told their limits. It enforces the same rules the real platform does: grants, egress, connector policies, checkpoints and forks. Box, Pinecone and Deepgram are local stand ins. If Ollama is running with `llama3.2:3b`, the agents use it for chat. Otherwise they use a scripted model.
+This starts a small local stand in for the Sprites platform (`src/sim/fabric.ts`) and three assistants with their calendars already in their Box folders. It enforces the same rules the real platform does: grants, egress, connector policies, checkpoints, restores, and the 3 Sprite limit. Box, Pinecone and Deepgram are local stand ins. If Ollama is running with `llama3.2:3b`, the talkers use it. Otherwise they use a scripted model.
 
-Open the shared table and the owner pages from the links it prints. Start a plan from Ada's page.
+Open the shared table and the owner pages from the links it prints. Start a booking from Ada's page.
 
-On a laptop CPU the local model takes one to two minutes per chat round. On Sprites the LLM connector points at a hosted model and is much faster.
+With the demo calendars, the first batch of slots has nothing that works for all three. The second batch finds Tuesday and Wednesday at 13:00 UTC, and Wednesday wins on preferences: 14:00 in Lagos, 13:00 in London, 16:00 in Nairobi.
 
 ## Tests
 
@@ -79,35 +91,35 @@ On a laptop CPU the local model takes one to two minutes per chat round. On Spri
 npm test
 ```
 
-41 tests. The end to end suite starts the whole local platform and checks, among other things, that:
+44 tests. The end to end suite starts the whole local platform and checks, among other things, that:
 
-* the agreed plan really fits all three people
-* no secret appears anywhere in public, and no secret ever reached the chatting model's prompts
+* the booked slot really fits all three calendars, and the invite in Box has the right time
+* no secret or calendar entry title appears anywhere in public, and none ever reached the talker's prompts
 * every nosy attack fails, at the layer that should stop it
-* an audit passes for an honest agent and catches a lying one
-* voice, ask why, read aloud, scheduled plans and rewind all work
+* an audit passes for an honest assistant and catches a lying one, both by fork and by restore
+* calendar import from Box, voice, ask why, read aloud, scheduled bookings and rewind all work
 
 ## Deploy to Sprites
 
-`deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl 0.5.34 or newer, `fly auth login` and a Sprites token. It packs the app into a tarball (the repo is private), pushes it to each Sprite, registers two services per agent (`http` for the pages, `peer` for agent to agent traffic, relayed into the same process), grants only `peer` between agents, denies all egress, and adds a daily wake.
+`deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl, `fly auth login` and a Sprites token. It packs the app into a tarball (the repo is private), pushes it to each Sprite, registers two services per assistant, grants only `peer` between them, denies all egress, and adds a daily wake.
 
-Connectors are created in the Fly dashboard so keys never pass through the script. Checkpoints and audit forks go through the Sprites API using a Custom API connection, so the token stays in the gateway.
+Connectors are created in the Fly dashboard so keys never pass through the script. The LLM connector can point at any OpenAI compatible API with a free tier, for example Google Gemini's OpenAI compatible endpoint or an OpenRouter free model. Set `LLM_MODEL` and, if needed, `BC_LLM_PATH`. Free tiers may use prompts for training, which is fine here because the talker never sees a calendar.
 
-On the free plan (3 Sprites in total, forks included) everything works except the audit and the nosy agent's fork replay, which need a fourth Sprite for a few seconds and get `402 free_plan_limit`.
+Not yet checked against the live platform: the exact Sprites API path for a Sprite restoring its own checkpoint (`src/agent/platform.ts`, `restoreSelf`). It works against the local stand in.
 
 ## What it does not claim
 
-* Agents are trusted to follow the protocol while it runs. A dishonest agent can lie, but the audit afterwards catches it.
+* Assistants are trusted to follow the protocol while it runs. A dishonest one can lie, but the audit afterwards catches it.
 * Peer messages are not signed. Anyone with a peer grant could post a fake public event.
-* Vote totals are public by design, so the group learns which plans work for everyone. The privacy floor limits how much that reveals about any one budget, but it does not hide it completely.
+* Which slots work for everyone is public by design. Over many meetings that reveals something about the group as a whole, which is why each person has a privacy budget.
 
 ## Layout
 
 ```
-src/shared/   field maths, secret sharing, commitments, the plan catalogue
-src/agent/    server, protocol, talker, keeper (judge, ledger, guard), vault, audit, nosy mode
+src/shared/   field maths, secret sharing, commitments, slots and time zones
+src/agent/    server, protocol, talker, keeper (judge, ledger, guard), parser, vault, audit, nosy mode
 src/sim/      the local Sprites stand in and the demo setup
-src/web/      the shared table (a snow globe) and the private owner page
+src/web/      the shared table (the week board) and the private owner page
 deploy/       sprites.sh
 docs/         PRD.md and PLAN.md
 test/         node:test suites
