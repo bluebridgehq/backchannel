@@ -111,3 +111,10 @@ test("a fork refuses to vote, and the original refuses to audit itself", async (
   const self = await fetch(`${fabric.agentUrl("ada")}/healthz`).then((x) => x.json());
   assert.equal(self.fork, false);
 });
+
+test("the owner's private page is locked to their key", async () => {
+  const r = await fetch(`${fabric.agentUrl("ada")}/owner/api/state?key=${ownerKey("bola")}`);
+  assert.equal(r.status, 401);
+  const mine = await owner("ada", "state");
+  assert.equal(mine.body.constraints.budget, 40000);
+});
