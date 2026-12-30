@@ -7,7 +7,7 @@
   "engines": { "node": ">=22.18" },
   "scripts": {
     "dev": "node src/sim/run.ts",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-concurrency=1 test/*.test.ts",
     "e2e": "node --test test/e2e.test.ts"
   },
   "license": "MIT"

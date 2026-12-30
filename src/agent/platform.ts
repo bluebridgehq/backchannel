@@ -15,6 +15,8 @@ export type Platform = {
   checkpoint(id: string): Promise<string>;
   /** Copy another Sprite from one of its checkpoints. The copy wakes on first use. */
   fork(source: string, checkpoint: string, newName: string): Promise<Response>;
+  /** Put this Sprite back to one of its own checkpoints. The process restarts. */
+  restoreSelf(checkpoint: string): Promise<Response>;
   destroy(name: string): Promise<Response>;
 };
 
@@ -43,6 +45,8 @@ export function localPlatform(env = process.env): Platform {
     fork: (source, checkpoint, name) =>
       fetch(`${fabric}/internal/sprite.fork--${source}/`, withHeaders({ method: "POST", body: JSON.stringify({ checkpoint, name }) }, { ...id, "content-type": "application/json" })),
     destroy: (name) => fetch(`${fabric}/internal/sprite.fork--${name}/`, withHeaders({ method: "DELETE" }, id)),
+    restoreSelf: (cid) =>
+      fetch(`${fabric}/v1/sprites/${sprite}/restore`, withHeaders({ method: "POST", body: JSON.stringify({ id: cid }) }, { ...id, "content-type": "application/json" })),
   };
 }
 
@@ -74,6 +78,7 @@ export function spritesPlatform(env = process.env): Platform {
     },
     fork: (source, checkpoint, name) => api(`/sprites/${source}/fork`, { method: "POST", body: JSON.stringify({ id: checkpoint, new_sprite_name: name }) }),
     destroy: (name) => api(`/sprites/${name}`, { method: "DELETE" }),
+    restoreSelf: (cid) => api(`/sprites/${me()}/checkpoints/${cid}/restore`, { method: "POST" }),
   };
 }
 

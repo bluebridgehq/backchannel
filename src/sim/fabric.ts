@@ -31,6 +31,10 @@ export type FabricOptions = {
   ollama?: { url: string; model: string };
   agentEntry?: string;
   quiet?: boolean;
+  /** Files already in Box when the fabric starts, e.g. each person's calendar export. */
+  boxSeed?: { folder: string; name: string; content: string }[];
+  /** Refuse forks past this many Sprites, like the free plan does (3). */
+  maxSprites?: number;
 };
 
 type Live = {
@@ -93,6 +97,9 @@ export async function startFabric(opts: FabricOptions) {
   type BoxFile = { id: string; name: string; content: string; folder: string; at: number };
   const box: { files: BoxFile[] } = existsSync(boxFile) ? JSON.parse(readFileSync(boxFile, "utf8")) : { files: [] };
   const saveBox = () => writeFileSync(boxFile, JSON.stringify(box, null, 1));
+  for (const f of opts.boxSeed ?? []) {
+    if (!box.files.some((x) => x.folder === f.folder && x.name === f.name)) box.files.push({ id: "file_" + randomBytes(5).toString("hex"), ...f, at: Date.now() });
+  }
 
   // ----- mock Pinecone -----
   const pine = new Map<string, Map<string, Record<string, unknown>>>();
@@ -153,6 +160,7 @@ export async function startFabric(opts: FabricOptions) {
     const dir = ckptDir(source, id);
     if (!existsSync(dir)) throw Object.assign(new Error(`checkpoint ${id} not found on ${source}`), { status: 404 });
     if (live.has(newName)) throw Object.assign(new Error(`sprite ${newName} exists`), { status: 409 });
+    if (opts.maxSprites && live.size >= opts.maxSprites) throw Object.assign(new Error(`sprite limit reached: this plan allows ${opts.maxSprites} sprites`), { status: 402 });
     const data = join(root, "sprites", newName);
     rmSync(data, { recursive: true, force: true });
     cpSync(dir, data, { recursive: true });
