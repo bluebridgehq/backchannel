@@ -119,6 +119,9 @@ const httpServer = createServer(async (req, res) => {
     if (p === "/window/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
       res.write(": hi\n\n");
+      // Replay what the page missed between reading /window/state and opening this stream.
+      const from = Number(url.searchParams.get("from") ?? NaN);
+      if (Number.isInteger(from) && from >= 0) for (const e of store.events().slice(from)) res.write(`data: ${JSON.stringify(e)}\n\n`);
       const off = agent.subscribe((e: Event) => res.write(`data: ${JSON.stringify(e)}\n\n`));
       const ping = setInterval(() => res.write(": ping\n\n"), 15000);
       req.on("close", () => {
