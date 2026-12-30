@@ -1,0 +1,49 @@
+/**
+ * The owner's secrets. Only judge, ledger, guard, protocol and audit may import this module.
+ * talker.ts must never import it (a test checks).
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import type { Constraints } from "../shared/types.ts";
+
+export type VaultData = {
+  name: string;
+  ownerKey: string;
+  salt: string;
+  constraints: Constraints | null;
+  persona: string;
+  approve: "auto" | "ask";
+  pendingApproval?: { session: string; planId: string; answer?: boolean };
+  schedule?: { goal: string; at: number };
+  liar?: boolean;
+  nosy?: boolean;
+  notes: { at: number; text: string }[];
+};
+
+export function openVault(dir: string, name: string, ownerKey?: string) {
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, "vault.json");
+  let data: VaultData;
+  if (existsSync(file)) data = JSON.parse(readFileSync(file, "utf8"));
+  else {
+    data = { name, ownerKey: ownerKey ?? randomBytes(12).toString("hex"), salt: randomBytes(16).toString("hex"), constraints: null, persona: "", approve: "auto", notes: [] };
+    writeFileSync(file, JSON.stringify(data, null, 1));
+  }
+  const save = () => writeFileSync(file, JSON.stringify(data, null, 1));
+  return {
+    get: () => data,
+    update(patch: Partial<VaultData>) {
+      data = { ...data, ...patch };
+      save();
+    },
+    /** Private notes only the owner sees: why the agent abstained, what it gave up. */
+    note(text: string) {
+      data.notes.push({ at: Date.now(), text });
+      if (data.notes.length > 200) data.notes.shift();
+      save();
+    },
+  };
+}
+
+export type Vault = ReturnType<typeof openVault>;
