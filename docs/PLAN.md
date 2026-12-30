@@ -106,3 +106,43 @@ For a plan session `s` with agents `A1..An` (n = 3 in the demo):
 Each agent process gets a per process token so the fabric knows which "Sprite" is calling, the same way the real gateway knows. On Sprites, `platform.ts` switches to `sprite.internal` addresses and plain fetch; egress and grants are then enforced by Fly, not by us.
 
 Mock providers in the fabric: Box (folders and files on disk), Pinecone (records API subset with keyword scoring), Deepgram (`/v1/listen` returns the transcript sent in a test header or a fixed demo line; `/v1/speak` returns a short WAV). The model goes to Ollama (`llama3.2:3b`) when it is running, or to a scripted model in tests. The window says plainly when a run is local.
+
+## 5. Build order
+
+| Step | What | Done when |
+|---|---|---|
+| 1 | `shared/*`: field, mpc, commit, catalog | Unit tests: shares sum back; all yes is zero only when all ok; commitments stable |
+| 2 | `judge`, `ledger`, `guard` | Unit tests incl. a corpus of leaky messages and the bisection probe |
+| 3 | `fabric` and `platform` (local) | Tests: grant denied, egress denied, connector denied by label and endpoint |
+| 4 | `server`, `vault`, `protocol` | Three agents reach a plan through the fabric; no secret in any public message |
+| 5 | `talker`, `parser`, connectors | Ollama run works; scripted model in tests; prompts scanned for secrets |
+| 6 | `nosy`, `audit` | All attacks fail with the expected error; audit PASS for honest, FAIL for a liar |
+| 7 | Web: owner page and window | Playwright free manual check in the browser pane; screenshots |
+| 8 | Showcase extras: voice, Box notes, ask why, automation, take it back | Each visible in the window |
+| 9 | `deploy/sprites.sh` and README | Ready for the user to run with their Fly account |
+
+## 6. Tests mapped to PRD claims
+
+| Claim | Test |
+|---|---|
+| Chat model never sees a secret | Wrap the model client; every prompt it receives in a full run is scanned for every secret value and word |
+| Guard blocks leaks | Corpus: digits, separators, "40k", "forty thousand", ranges, dates in several formats, secret words; plus clean messages that must pass |
+| Vote reveals only all yes or not | Distribution test: partials and totals for "1 no" and "2 no" are indistinguishable (uniform) |
+| Ledger floor holds | Scripted sequence of plans; bounds never narrower than the floor around an abstaining agent's budget |
+| Probe caught | Nosy probe run: the target abstains after 2 prices |
+| Attacks fail at the platform | Fabric returns the platform shaped error; agent records it; nothing reaches the mock attacker host |
+| Audit | Honest agent PASS; agent with a forced wrong vote FAIL `vote_mismatch`; changed constraints FAIL `commitment_mismatch` |
+| End to end | `npm run e2e`: start fabric and agents, run honest session then nosy session, assert plan, Box files, Pinecone records, attack board |
+
+## 7. Deploying to Sprites (after local is green)
+
+`deploy/sprites.sh` will, with the user's own Fly login:
+
+1. `fly sprites create` three Sprites with labels `backchannel` and `person-<name>`.
+2. Copy the app and register services `http :8080` (public) and `peer :8081`.
+3. `fly sprites grants create … --service peer --source-label backchannel --target-label backchannel`.
+4. Set egress policy on each Sprite: deny all, allow only what the gateway needs.
+5. Connectors are created in the Fly dashboard by the user (keys never pass through us), then their policies set with the API calls in the README.
+6. `fly sprites automations create` a daily 09:00 wake for the deadline feature.
+
+Steps that need the user's keys or login are run by the user.
