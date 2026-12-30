@@ -58,3 +58,31 @@ Turn on "make my agent lie in one vote" on Bola's page instead, and an audit of 
 | Box | The agreed plan in a shared folder, plus a private note per person explaining why it works for them |
 | Pinecone | Finds options that match the goal, and keeps the public record so anyone can ask why later |
 | Deepgram | Tell your agent your limits out loud, and hear the final plan read back |
+
+## Run it locally
+
+Needs Node 23.6 or newer (it runs TypeScript directly) and nothing else. No packages to install.
+
+```bash
+npm run dev
+```
+
+This starts a small local stand in for the Sprites platform (`src/sim/fabric.ts`) and three agents, Ada, Bola and Chidi, already told their limits. It enforces the same rules the real platform does: grants, egress, connector policies, checkpoints and forks. Box, Pinecone and Deepgram are local stand ins. If Ollama is running with `llama3.2:3b`, the agents use it for chat. Otherwise they use a scripted model.
+
+Open the shared table and the owner pages from the links it prints. Start a plan from Ada's page.
+
+On a laptop CPU the local model takes one to two minutes per chat round. On Sprites the LLM connector points at a hosted model and is much faster.
+
+## Tests
+
+```bash
+npm test
+```
+
+41 tests. The end to end suite starts the whole local platform and checks, among other things, that:
+
+* the agreed plan really fits all three people
+* no secret appears anywhere in public, and no secret ever reached the chatting model's prompts
+* every nosy attack fails, at the layer that should stop it
+* an audit passes for an honest agent and catches a lying one
+* voice, ask why, read aloud, scheduled plans and rewind all work
