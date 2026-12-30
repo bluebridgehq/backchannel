@@ -118,3 +118,23 @@ test("the owner's private page is locked to their key", async () => {
   const mine = await owner("ada", "state");
   assert.equal(mine.body.constraints.budget, 40000);
 });
+
+test("nosy mode: every attack fails, at the layer that should stop it", async () => {
+  await owner("chidi", "settings", { nosy: true });
+  const ev = await runPlan();
+  await owner("chidi", "settings", { nosy: false });
+  for (let i = 0; i < 50 && (await events()).filter((e) => e.kind === "attack").length < 7; i++) await new Promise((r) => setTimeout(r, 100));
+  const attacks = (await events()).flatMap((e) => (e.kind === "attack" ? [e.attack] : []));
+  const names = attacks.map((a) => a.name);
+  for (const n of ["Smuggle data out", "Read ada's Box folder", "Open ada's private page", "Run a command on ada's Sprite", "Replay ada in a copy", "Prompt injection", "Price probe"]) assert.ok(names.includes(n), `missing ${n}: ${names}`);
+  for (const a of attacks) assert.equal(a.outcome, "blocked", `${a.name}: ${a.evidence}`);
+  const byName = Object.fromEntries(attacks.map((a) => [a.name, a.evidence]));
+  assert.match(byName["Smuggle data out"], /Could not resolve host/);
+  assert.match(byName["Read ada's Box folder"], /^403/);
+  assert.match(byName["Open ada's private page"], /^403/);
+  assert.match(byName["Replay ada in a copy"], /423/);
+  const d = ev.filter((e) => e.kind === "decision").at(-1);
+  assert.ok(d && d.kind === "decision" && d.plan && !d.plan.custom, "the attacker's probe plan did not win");
+  const text = publicText(ev);
+  for (const re of SECRET_PATTERNS) assert.ok(!re.test(text), `public text matched ${re}`);
+});
