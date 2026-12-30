@@ -11,22 +11,19 @@
 #                   its chat path is not /v1/chat/completions.
 #                   For OpenRouter instead: LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free
 #                   LLM_FALLBACK=z-ai/glm-5.3:free
-#   CONN_SPRITES    a Custom API connection: base URL https://api.sprites.dev/v1, your Sprites token,
-#                   header auth "Bearer". Used for checkpoints and audit forks.
 #   CONN_PINECONE, CONN_DEEPGRAM                     optional
 #   CONN_BOX_ada, CONN_BOX_bola, CONN_BOX_chidi      optional, one Box connection per person
 #   BOX_FOLDER_ada, BOX_FOLDER_bola, BOX_FOLDER_chidi, BOX_FOLDER_SHARED   Box folder ids
 #
-# Free plan note: the free plan allows 3 Sprites in total, forks included. The audit and the
-# nosy agent's fork replay each need a fourth Sprite for a few seconds, so they answer
-# 402 free_plan_limit unless the org is on a paid plan.
+# Audits: a Sprite cannot fork another one from inside (the connector gateway will not reach the
+# Sprites API), so the audited Sprite restores itself to its sealed checkpoint with sprite-env,
+# answers the audit, then restores back.
 set -euo pipefail
 
 
 ORG="${ORG:?set ORG to your Fly org}"
 PEOPLE=(${PEOPLE:-ada bola chidi})
 API="https://api.sprites.dev/v1"
-HDR="-H \"Authorization: Bearer \$SPRITES_TOKEN\" -H 'Sprites-Api-Version: 2026-12-01' -H 'content-type: application/json'"
 RUN=0
 [[ "${1:-}" == "--run" ]] && RUN=1
 
@@ -54,7 +51,7 @@ for p in "${PEOPLE[@]}"; do
   box_conn="CONN_BOX_$p"; box_folder="BOX_FOLDER_$p"
   envs="--env BC_PLATFORM=sprites --env BC_NAME=$p --env BC_PEOPLE=$people_csv --env BC_OWNER_KEY=$key"
   envs+=" --env BC_CONN_LLM=\${CONN_LLM:?} --env BC_LLM_PROVIDER=\${LLM_PROVIDER:-custom_api} --env BC_LLM_PATH=\${LLM_PATH:-/v1/chat/completions} --env BC_LLM_MODEL=\${LLM_MODEL:?} --env BC_LLM_FALLBACK=\${LLM_FALLBACK:-}"
-  envs+=" --env BC_CONN_SPRITES=\${CONN_SPRITES:?} --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
+  envs+=" --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
   envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
   envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"
   if [[ $p == chidi ]]; then envs+=" --env BC_ATTACK_TARGET=ada --env BC_ATTACK_BOX_CONN=\${CONN_BOX_ada:-} --env BC_ATTACK_BOX_FOLDER=\${BOX_FOLDER_ada:-}"; fi
@@ -78,7 +75,7 @@ cat <<TXT
 #   For each CONN_BOX_<name>:
 #     curl -X PUT $API/oauth/connections/\$CONN_BOX_<name> ... -d '{"access_policy":{"sprite_labels":["person-<name>"],
 #       "allowed_endpoints":["/2.0/folders/<their folder>*","/2.0/folders/<shared folder>*","/2.0/files/content"]}}'
-#   CONN_LLM, CONN_SPRITES, CONN_PINECONE, CONN_DEEPGRAM: {"access_policy":{"sprite_labels":["backchannel"]}}
+#   CONN_LLM, CONN_PINECONE, CONN_DEEPGRAM: {"access_policy":{"sprite_labels":["backchannel"]}}
 TXT
 
 say "6. A daily wake so scheduled plans start while the Sprites sleep"
