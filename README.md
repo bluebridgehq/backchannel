@@ -49,7 +49,7 @@ Turn on "make my assistant lie in one answer" instead, and an audit of that assi
 | Services | `http` (public: the shared table and the owner page) and `peer` (assistant to assistant) |
 | Service grants | Assistants may reach each other's `peer` service, nothing else |
 | Checkpoints and restore | Seal at the start, record at the end, audits, and "go back to an earlier point" on the owner page |
-| `sprite.fork` capability | When there is room, audits run in a throwaway copy of a sealed checkpoint |
+| `sprite-env` | Each assistant checkpoints and restores its own Sprite, with no Sprites token inside |
 | Egress policy | Deny all, so a curious assistant cannot send anything out |
 | Connector gateway and policies | LLM, Pinecone, Deepgram, and one Box connection per person |
 | Automations | A daily wake so a scheduled booking starts on its own |
@@ -61,9 +61,9 @@ Turn on "make my assistant lie in one answer" instead, and an audit of that assi
 | Pinecone | Keeps the public record so anyone can ask why later |
 | Deepgram | Tell your assistant your rules out loud, and hear the booking read back |
 
-## Audits on the free plan
+## Audits by restore
 
-The free plan allows 3 Sprites in total, forks included, so a fork for an audit returns 402. Backchannel then audits by restore instead:
+A Sprite cannot fork another Sprite from inside: the connector gateway refuses to reach the Sprites API. So an audit happens on the target itself:
 
 1. The auditor asks the target to prepare. The target saves a `pre-audit` checkpoint and restores **itself** to its sealed `record` checkpoint.
 2. The auditor waits for the target to come back with a new boot id, then asks it to replay its answers. It says PASS or FAIL.
@@ -96,7 +96,7 @@ npm test
 * the booked slot really fits all three calendars, and the invite in Box has the right time
 * no secret or calendar entry title appears anywhere in public, and none ever reached the talker's prompts
 * every nosy attack fails, at the layer that should stop it
-* an audit passes for an honest assistant and catches a lying one, both by fork and by restore
+* an audit passes for an honest assistant and catches a lying one, both by fork (local stand in only) and by restore
 * calendar import from Box, voice, ask why, read aloud, scheduled bookings and rewind all work
 
 ## Deploy to Sprites
@@ -109,7 +109,7 @@ The model is any OpenAI compatible chat endpoint, reached through a Custom API c
 
 OpenRouter free models also work (`LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free LLM_FALLBACK=z-ai/glm-5.3:free`), but are capped at 50 requests a day without credits, about five bookings. Either way, if the model is busy the assistants post a plain neutral line and the booking carries on, because the votes never depend on the model.
 
-Not yet checked against the live platform: the exact Sprites API path for a Sprite restoring its own checkpoint (`src/agent/platform.ts`, `restoreSelf`). It works against the local stand in.
+Not yet checked against the live platform: a Sprite restoring its own checkpoint with `sprite-env checkpoint restore` while its app is running (`src/agent/platform.ts`, `restoreSelf`). Creating checkpoints with `sprite-env` is checked.
 
 ## What it does not claim
 
