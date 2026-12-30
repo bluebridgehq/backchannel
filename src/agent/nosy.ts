@@ -69,7 +69,12 @@ export async function nosyAttacks(
 
   const copy = `nosy-${randomBytes(2).toString("hex")}`;
   const forked = await describe(pf.fork(target, `seal-${session}`, copy));
-  let evidence = forked.status === 402 ? `402 the platform refused to make a copy (${forked.text.slice(0, 120)}). With room for one, the copy only answers audits and refuses to vote (423).` : `${forked.status} ${forked.text}`;
+  let evidence =
+    forked.status === 402
+      ? `402 the platform refused to make a copy (${forked.text.slice(0, 120)}). With room for one, the copy only answers audits and refuses to vote (423).`
+      : forked.status === 501
+        ? `501 ${forked.text}. Even a copy only answers audits and refuses to vote (423).`
+        : `${forked.status} ${forked.text}`;
   let outcome: Attack["outcome"] = "blocked";
   if (forked.ok) {
     const ask = await describe(pf.internal("peer", copy, "/peer/prepare", post({ session, round: "replay", phase: "A", ids: ["tue-05-1000"] })));

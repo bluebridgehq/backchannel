@@ -51,15 +51,18 @@ export function localPlatform(env = process.env): Platform {
 }
 
 /**
- * Checkpoints and forks go through the Sprites API, reached by a Custom API connector
- * (BC_CONN_SPRITES) so the token never enters the Sprite.
+ * Checkpoints and restores use sprite-env, the Sprite's own guest tool, so no Sprites token is
+ * needed. The connector gateway refuses to reach the Sprites API, so a Sprite cannot fork another
+ * one: fork answers 501 and the audit falls back to the target restoring itself.
  */
-export function spritesPlatform(env = process.env): Platform {
-  const conn = env.BC_CONN_SPRITES ?? "";
-  const provider = env.BC_SPRITES_PROVIDER ?? "custom_api";
-  const api = (path: string, init?: RequestInit) =>
-    fetch(`http://sprite.internal/v1/gateway/${provider}/${conn}${path}`, withHeaders(init, { "Sprites-Api-Version": "2026-12-01", "content-type": "application/json" }));
+export function spritesPlatform(): Platform {
   const me = () => hostname();
+  const spriteEnv = async (args: string[]) => {
+    const { execFile } = await import("node:child_process");
+    return new Promise<string>((resolve, reject) =>
+      execFile("sprite-env", args, { timeout: 60_000 }, (err, out, errOut) => (err ? reject(new Error(`sprite-env ${args[1]} failed: ${errOut || err.message}`)) : resolve(out))),
+    );
+  };
   return {
     kind: "sprites",
     spriteName: me,
@@ -67,22 +70,19 @@ export function spritesPlatform(env = process.env): Platform {
     gateway: (provider, conn, path, init) => fetch(`http://sprite.internal/v1/gateway/${provider}/${conn}${path}`, init),
     outbound: (url, init) => fetch(url, init),
     async checkpoint(cid) {
-      if (conn) {
-        const r = await api(`/sprites/${me()}/checkpoint`, { method: "POST", body: JSON.stringify({ id: cid, comment: `backchannel ${cid}` }) });
-        if (!r.ok) throw new Error(`checkpoint failed: ${r.status} ${(await r.text()).slice(0, 200)}`);
-        return cid;
-      }
-      const { execFile } = await import("node:child_process");
-      await new Promise<void>((resolve, reject) => execFile("sprite-env", ["checkpoints", "create", "--comment", cid], (err) => (err ? reject(err) : resolve())));
+      await spriteEnv(["checkpoint", "create", cid, "--comment", `backchannel ${cid}`]);
       return cid;
     },
-    fork: (source, checkpoint, name) => api(`/sprites/${source}/fork`, { method: "POST", body: JSON.stringify({ id: checkpoint, new_sprite_name: name }) }),
-    destroy: (name) => api(`/sprites/${name}`, { method: "DELETE" }),
-    restoreSelf: (cid) => api(`/sprites/${me()}/checkpoints/${cid}/restore`, { method: "POST" }),
+    fork: async () => new Response("a Sprite cannot fork another Sprite from inside", { status: 501 }),
+    destroy: async () => new Response(null, { status: 204 }),
+    async restoreSelf(cid) {
+      await spriteEnv(["checkpoint", "restore", cid]);
+      return new Response(null, { status: 202 });
+    },
   };
 }
 
-export const platformFromEnv = (env = process.env): Platform => (env.BC_PLATFORM === "sprites" ? spritesPlatform(env) : localPlatform(env));
+export const platformFromEnv = (env = process.env): Platform => (env.BC_PLATFORM === "sprites" ? spritesPlatform() : localPlatform(env));
 
 /** Turn a failed fetch into the text a person would see, for the attack board. */
 export async function describe(p: Promise<Response>): Promise<{ ok: boolean; status: number; text: string }> {

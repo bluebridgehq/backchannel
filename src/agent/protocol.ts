@@ -551,9 +551,10 @@ export function createAgent(o: AgentOptions) {
       } finally {
         await pf.destroy(forkName).catch(() => undefined);
       }
-    } else if (r.status === 402) {
+    } else if (r.status === 402 || r.status === 501) {
       via = `restore:${target}`;
-      await status(`No room for a fourth Sprite on this plan, so ${target}'s Sprite restores itself to its sealed record checkpoint for the audit.`);
+      const why = r.status === 402 ? "No room for a fourth Sprite on this plan" : "A copy cannot be made from here";
+      await status(`${why}, so ${target}'s Sprite restores itself to its sealed record checkpoint for the audit.`);
       let boot = await bootOf(target);
       const { hold } = await peerCall<{ hold: string }>(target, "/peer/auditprep", { session: st.session });
       try {
