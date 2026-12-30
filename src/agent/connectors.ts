@@ -1,0 +1,90 @@
+import type { Platform } from "./platform.ts";
+
+export type ConnIds = { llm: string; box: string; pinecone: string; deepgram: string };
+export type Providers = { llm: string; box: string; pinecone: string; deepgram: string };
+
+export function connFromEnv(env = process.env): { ids: ConnIds; providers: Providers; llmPath: string; model: string } {
+  return {
+    ids: {
+      llm: env.BC_CONN_LLM ?? "conn_llm",
+      box: env.BC_CONN_BOX ?? "conn_box",
+      pinecone: env.BC_CONN_PINECONE ?? "conn_pinecone",
+      deepgram: env.BC_CONN_DEEPGRAM ?? "conn_deepgram",
+    },
+    providers: {
+      llm: env.BC_LLM_PROVIDER ?? "openrouter",
+      box: "box",
+      pinecone: "pinecone",
+      deepgram: "deepgram",
+    },
+    llmPath: env.BC_LLM_PATH ?? "/v1/chat/completions",
+    model: env.BC_LLM_MODEL ?? "llama3.2:3b",
+  };
+}
+
+export type Msg = { role: "system" | "user" | "assistant"; content: string };
+
+export function makeClients(pf: Platform, env = process.env) {
+  const c = connFromEnv(env);
+  const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  async function chat(messages: Msg[], opts: { json?: boolean; temperature?: number; maxTokens?: number } = {}): Promise<string> {
+    const body: Record<string, unknown> = { model: c.model, messages, temperature: opts.temperature ?? 0.7, max_tokens: opts.maxTokens ?? 220 };
+    if (opts.json) body.response_format = { type: "json_object" };
+    const r = await pf.gateway(c.providers.llm, c.ids.llm, c.llmPath, json(body));
+    if (!r.ok) throw new Error(`model ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const data = (await r.json()) as { choices: { message: { content: string } }[] };
+    return data.choices[0]?.message?.content ?? "";
+  }
+
+  async function boxUpload(folderId: string, name: string, content: string): Promise<{ id: string }> {
+    const fd = new FormData();
+    fd.set("attributes", JSON.stringify({ name, parent: { id: folderId } }));
+    fd.set("file", new Blob([content], { type: "text/markdown" }), name);
+    const r = await pf.gateway(c.providers.box, c.ids.box, "/2.0/files/content", { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const data = (await r.json()) as { entries: { id: string }[] };
+    return { id: data.entries[0].id };
+  }
+
+  async function boxList(folderId: string): Promise<{ id: string; name: string }[]> {
+    const r = await pf.gateway(c.providers.box, c.ids.box, `/2.0/folders/${folderId}/items`);
+    if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return ((await r.json()) as { entries: { id: string; name: string }[] }).entries;
+  }
+
+  async function pineconeUpsert(ns: string, records: Record<string, unknown>[]): Promise<void> {
+    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `/records/namespaces/${ns}/upsert`, {
+      method: "POST",
+      headers: { "content-type": "application/x-ndjson" },
+      body: records.map((x) => JSON.stringify(x)).join("\n"),
+    });
+    if (!r.ok) throw new Error(`pinecone ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  }
+
+  async function pineconeSearch(ns: string, text: string, topK = 8): Promise<{ id: string; score: number; fields: Record<string, unknown> }[]> {
+    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `/records/namespaces/${ns}/search`, json({ query: { inputs: { text }, top_k: topK } }));
+    if (!r.ok) throw new Error(`pinecone ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const data = (await r.json()) as { result: { hits: { _id: string; _score: number; fields: Record<string, unknown> }[] } };
+    return data.result.hits.map((h) => ({ id: h._id, score: h._score, fields: h.fields }));
+  }
+
+  async function listen(audio: Uint8Array, mime: string, hint?: string): Promise<string> {
+    const headers: Record<string, string> = { "content-type": mime };
+    if (hint) headers["x-sim-transcript"] = hint;
+    const r = await pf.gateway(c.providers.deepgram, c.ids.deepgram, "/v1/listen?smart_format=true&model=nova-3", { method: "POST", headers, body: audio });
+    if (!r.ok) throw new Error(`deepgram ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const data = (await r.json()) as { results: { channels: { alternatives: { transcript: string }[] }[] } };
+    return data.results.channels[0]?.alternatives[0]?.transcript ?? "";
+  }
+
+  async function speak(text: string): Promise<{ bytes: Uint8Array; mime: string }> {
+    const r = await pf.gateway(c.providers.deepgram, c.ids.deepgram, "/v1/speak?model=aura-2-thalia-en", json({ text }));
+    if (!r.ok) throw new Error(`deepgram ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return { bytes: new Uint8Array(await r.arrayBuffer()), mime: r.headers.get("content-type") ?? "audio/mpeg" };
+  }
+
+  return { chat, boxUpload, boxList, pineconeUpsert, pineconeSearch, listen, speak, conn: c };
+}
+
+export type Clients = ReturnType<typeof makeClients>;
