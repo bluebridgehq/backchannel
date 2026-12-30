@@ -177,3 +177,18 @@ test("the plan can be heard out loud", async () => {
   assert.match(r.headers.get("content-type") ?? "", /audio/);
   assert.ok((await r.arrayBuffer()).byteLength > 40);
 });
+
+test("a scheduled plan starts by itself when it is due", async () => {
+  const before = (await events()).find((e) => e.kind === "session");
+  await owner("ada", "schedule", { goal: "A scheduled day out", at: Date.now() - 1000 });
+  const t = await owner("ada", "tick", {});
+  assert.equal(t.body.started, true);
+  for (let i = 0; i < 300; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    const st = await (await fetch(`${fabric.agentUrl("ada")}/window/state`)).json();
+    if (st.goal === "A scheduled day out" && !st.running) break;
+  }
+  const s = (await events()).find((e) => e.kind === "session");
+  assert.ok(s && s.kind === "session" && s.goal === "A scheduled day out" && s !== before);
+  assert.equal((await owner("ada", "state")).body.schedule, null);
+});
