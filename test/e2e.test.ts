@@ -138,3 +138,13 @@ test("nosy mode: every attack fails, at the layer that should stop it", async ()
   const text = publicText(ev);
   for (const re of SECRET_PATTERNS) assert.ok(!re.test(text), `public text matched ${re}`);
 });
+
+test("a liar is caught by the audit", async () => {
+  await owner("bola", "settings", { liar: true });
+  await runPlan();
+  await owner("bola", "settings", { liar: false });
+  const r = await owner("ada", "audit", { target: "bola" });
+  assert.equal(r.body.result, "FAIL vote_mismatch");
+  const honest = await owner("ada", "audit", { target: "chidi" });
+  assert.equal(honest.body.result, "PASS");
+});
