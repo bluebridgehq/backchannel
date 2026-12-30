@@ -37,10 +37,10 @@ export function makeClients(pf: Platform, env = process.env) {
     return data.choices[0]?.message?.content ?? "";
   }
 
-  async function boxUpload(folderId: string, name: string, content: string): Promise<{ id: string }> {
+  async function boxUpload(folderId: string, name: string, content: string, mime = "text/markdown"): Promise<{ id: string }> {
     const fd = new FormData();
     fd.set("attributes", JSON.stringify({ name, parent: { id: folderId } }));
-    fd.set("file", new Blob([content], { type: "text/markdown" }), name);
+    fd.set("file", new Blob([content], { type: mime }), name);
     const r = await pf.gateway(c.providers.box, c.ids.box, "/2.0/files/content", { method: "POST", body: fd });
     if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const data = (await r.json()) as { entries: { id: string }[] };
@@ -51,6 +51,12 @@ export function makeClients(pf: Platform, env = process.env) {
     const r = await pf.gateway(c.providers.box, c.ids.box, `/2.0/folders/${folderId}/items`);
     if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
     return ((await r.json()) as { entries: { id: string; name: string }[] }).entries;
+  }
+
+  async function boxRead(fileId: string): Promise<string> {
+    const r = await pf.gateway(c.providers.box, c.ids.box, `/2.0/files/${fileId}/content`);
+    if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return r.text();
   }
 
   async function pineconeUpsert(ns: string, records: Record<string, unknown>[]): Promise<void> {
@@ -84,7 +90,7 @@ export function makeClients(pf: Platform, env = process.env) {
     return { bytes: new Uint8Array(await r.arrayBuffer()), mime: r.headers.get("content-type") ?? "audio/mpeg" };
   }
 
-  return { chat, boxUpload, boxList, pineconeUpsert, pineconeSearch, listen, speak, conn: c };
+  return { chat, boxUpload, boxList, boxRead, pineconeUpsert, pineconeSearch, listen, speak, conn: c };
 }
 
 export type Clients = ReturnType<typeof makeClients>;
