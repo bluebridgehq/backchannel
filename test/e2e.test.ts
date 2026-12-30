@@ -162,3 +162,11 @@ test("voice: Deepgram hears the owner, and the rules read the limits", async () 
   assert.deepEqual(j.constraints.dates, ["2027-01-02"]);
   assert.ok(j.constraints.avoidTags.includes("boat"));
 });
+
+test("ask why answers from the public memory only", async () => {
+  const r = await (await fetch(`${fabric.agentUrl("ada")}/window/ask?q=${encodeURIComponent("Why was the club night not picked?")}`)).json();
+  assert.equal(r.via, "pinecone");
+  assert.ok(r.answer.length > 10);
+  const last = prompts.at(-1)!.map((m) => m.content).join("\n");
+  for (const re of SECRET_PATTERNS) assert.ok(!re.test(last), `ask prompt matched ${re}`);
+});
