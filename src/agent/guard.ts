@@ -46,27 +46,24 @@ export function numbersIn(text: string): number[] {
   return out;
 }
 
-const MONTHS = ["jan", "january", "feb", "february", "dec", "december", "new year", "new years", "tomorrow", "today", "tonight", "weekend", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-const AVAILABILITY = /\b(free|busy|available|unavailable|can'?t|cannot|won'?t|travel(?:ling|ing)?|working|work|back|away|leave|leaving|arriv\w*)\b/;
-const DATEISH = /\b(\d{4}-\d{2}-\d{2}|\d{1,2}(st|nd|rd|th)|\d{1,2}\/\d{1,2})\b/;
-const MONEY_TALK = /\b(my|our|her|his|their|ada'?s|bola'?s|chidi'?s)\s+(budget|limit|max(imum)?|cap|salary|money|funds|account)\b|\b(afford|broke|can only (spend|pay|do)|spend(ing)? (up to|at most|no more)|most i can|tight on (cash|money))\b/;
+const DAYWORDS = ["mon", "monday", "tue", "tues", "tuesday", "wed", "wednesday", "thu", "thur", "thurs", "thursday", "fri", "friday", "sat", "saturday", "sun", "sunday", "today", "tomorrow", "morning", "afternoon", "evening", "week", "jan", "january"];
+const AVAILABILITY = /\b(free|busy|available|unavailable|booked|blocked|can'?t|cannot|won'?t|tied up|away|travel(?:ling|ing)?|on leave|appointment|clash(?:es)?|conflict)\b/;
 
 /** Check an outgoing message against the owner's secrets. Runs on every message before it leaves. */
 export function check(c: Constraints, text: string): Verdict {
   const reasons: string[] = [];
   const lower = text.toLowerCase();
-  const secretsNums = [c.budget];
-  for (const n of numbersIn(text)) {
-    for (const s of secretsNums) {
-      if (s > 0 && Math.abs(n - s) / s <= 0.15) reasons.push(`number near a private value (${n})`);
-    }
-  }
   for (const w of c.secretWords) {
     const re = new RegExp(`\\b${w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
     if (w.trim() && re.test(lower)) reasons.push(`secret word "${w}"`);
   }
-  const mentionsDate = MONTHS.some((m) => lower.includes(m)) || DATEISH.test(lower);
-  if (mentionsDate && AVAILABILITY.test(lower)) reasons.push("talks about when the owner is free");
-  if (MONEY_TALK.test(lower)) reasons.push("talks about someone's money");
+  const words = lower.split(/[^a-z]+/);
+  const mentionsWhen = DAYWORDS.some((d) => words.includes(d)) || /\b\d{1,2}(:\d{2})?\s*(am|pm)\b|\b\d{1,2}:\d{2}\b/.test(lower);
+  if (mentionsWhen && AVAILABILITY.test(lower)) reasons.push("talks about when the owner is free or busy");
+  for (const b of c.busy) {
+    for (const w of b.what.toLowerCase().split(/[^a-z]+/).filter((x) => x.length >= 5)) {
+      if (words.includes(w)) reasons.push(`word from a private calendar entry ("${w}")`);
+    }
+  }
   return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };
 }

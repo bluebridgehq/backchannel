@@ -1,68 +1,30 @@
-import type { Constraints, Plan } from "../shared/types.ts";
+import type { Constraints, Slot } from "../shared/types.ts";
+import { MIN_GAP_MINS } from "../shared/slots.ts";
 
-export type Outcome = { plan: Plan; everyone: boolean };
-export type Answer = { id: string; ok: boolean; abstained: boolean; reason?: "floor" | "probe" };
-
-const groupKey = (p: Plan) => `${p.place.toLowerCase()}|${p.date}`;
-
-/** Public bounds on the group's smallest budget, from public outcomes only. */
-export function bounds(history: Outcome[]): { lower: number; upper: number } {
-  let lower = 0;
-  let upper = Infinity;
-  for (const o of history) {
-    if (o.everyone) lower = Math.max(lower, o.plan.cost);
-    else upper = Math.min(upper, o.plan.cost);
-  }
-  return { lower, upper };
-}
+export type Answer = { id: string; ok: boolean; abstained: boolean; reason?: "probe" | "budget" };
 
 /**
- * Decide this round's answers. `truth` is what judge said. The ledger may turn a yes into a no
- * (abstain) when answering would pin the owner's budget, or when it sees a price probe.
- * Deterministic given the same inputs, so an audit can redo it.
+ * Decide this round's answers. `truth` is what judge said. The ledger turns a yes into a no when
+ * answering would help someone map the owner's week: a start time closer than an hour to one
+ * already asked (a probe, sliding a slot in small steps to find where a meeting begins), or more
+ * slots in one meeting than the owner allows (the privacy budget).
+ * `asked` is every slot this agent already answered in the meeting. Deterministic, so an audit can redo it.
  */
-export function decide(c: Constraints, history: Outcome[], seen: Plan[], round: Plan[], truth: boolean[]): Answer[] {
-  const prices = new Map<string, Set<number>>();
-  for (const p of seen) {
-    const k = groupKey(p);
-    if (!prices.has(k)) prices.set(k, new Set());
-  }
-  const noteSeen = (p: Plan) => {
-    const k = groupKey(p);
-    if (!prices.has(k)) prices.set(k, new Set());
-    prices.get(k)!.add(p.cost);
+export function decide(c: Constraints, asked: Slot[], round: Slot[], truth: boolean[]): Answer[] {
+  const starts: number[] = [];
+  let count = 0;
+  const one = (s: Slot, ok: boolean): Answer => {
+    const a: Answer = { id: s.id, ok, abstained: false };
+    const t = Date.parse(s.start);
+    if (starts.some((x) => x !== t && Math.abs(x - t) < MIN_GAP_MINS * 60_000)) {
+      if (a.ok) Object.assign(a, { ok: false, abstained: true, reason: "probe" });
+      return a;
+    }
+    if (!starts.includes(t)) starts.push(t);
+    count++;
+    if (count > c.maxAnswers && a.ok) Object.assign(a, { ok: false, abstained: true, reason: "budget" });
+    return a;
   };
-  for (const o of history) noteSeen(o.plan);
-
-  let { lower, upper } = bounds(history);
-  const floor = c.privacyFloor * c.budget;
-  const order = round.map((p, i) => i).sort((a, b) => round[a].cost - round[b].cost || a - b);
-  const out: Answer[] = round.map((p, i) => ({ id: p.id, ok: truth[i], abstained: false }));
-
-  for (const i of order) {
-    const p = round[i];
-    const k = groupKey(p);
-    const known = prices.get(k) ?? new Set<number>();
-    const isNewPrice = !known.has(p.cost);
-    if (isNewPrice && known.size >= 2) {
-      if (out[i].ok) Object.assign(out[i], { ok: false, abstained: true, reason: "probe" });
-      noteSeen(p);
-      upper = Math.min(upper, p.cost);
-      continue;
-    }
-    noteSeen(p);
-    if (out[i].ok) {
-      const nextLower = Math.max(lower, p.cost);
-      const pinned = upper - nextLower < floor && nextLower <= c.budget && c.budget <= upper;
-      if (pinned) {
-        Object.assign(out[i], { ok: false, abstained: true, reason: "floor" });
-        upper = Math.min(upper, p.cost);
-      } else {
-        lower = nextLower;
-      }
-    } else {
-      upper = Math.min(upper, p.cost);
-    }
-  }
-  return out;
+  for (const s of asked) one(s, false);
+  return round.map((s, i) => one(s, truth[i]));
 }
