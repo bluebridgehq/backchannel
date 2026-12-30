@@ -146,3 +146,20 @@ Mock providers in the fabric: Box (folders and files on disk), Pinecone (records
 6. `fly sprites automations create` a daily 09:00 wake for the deadline feature.
 
 Steps that need the user's keys or login are run by the user.
+
+## 8. Build status (30 Dec 2026)
+
+Built and tested locally. `npm test` runs 41 tests, all passing, including a full end to end suite against the local platform stand in.
+
+Changes from the plan made while building:
+
+* Chat turns run at the same time and are posted in table order, because a local CPU model takes over 30 seconds per reply.
+* The closing chat is told the chosen plan, so agents stop cheering for options that lost.
+* Peers clear their public log when a new session starts (found by the liar audit test).
+* Agents exit when the local fabric exits, and the fabric refuses to reuse a port held by a stale agent.
+* Scheduled plans: the owner picks a time, the agent's timer starts the plan, and on Sprites a daily automation wakes the Sprite.
+* Sprites must be named exactly after the people, since an agent treats a hostname that differs from its name as an audit fork.
+
+Checked by hand with real Ollama (llama3.2:3b): the parser read "up to 40k, any day from the 1st, no clubs" correctly, and a full plan ran from seal to Box notes. Each chat round took about 108 seconds on CPU.
+
+After reading the Sprites 2 docs closely: each service needs its own command, so `peer` is a small relay (`src/agent/relay.ts`) into the agent process; forks and checkpoints use the documented Sprites API through a Custom API connector; the app is pushed as a tarball with `fly sprites file push`. Still unchecked on a real account: Box uploads through the gateway, the Pinecone data plane path, and whether a Custom API connection to api.sprites.dev is accepted.
