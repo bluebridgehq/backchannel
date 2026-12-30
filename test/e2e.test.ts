@@ -148,3 +148,17 @@ test("a liar is caught by the audit", async () => {
   const honest = await owner("ada", "audit", { target: "chidi" });
   assert.equal(honest.body.result, "PASS");
 });
+
+test("voice: Deepgram hears the owner, and the rules read the limits", async () => {
+  const r = await fetch(`${fabric.agentUrl("bola")}/owner/api/voice?key=${ownerKey("bola")}&hint=${encodeURIComponent("I can spend up to 25k, only on the 2nd, no boats")}`, {
+    method: "POST",
+    headers: { "content-type": "audio/webm" },
+    body: new Uint8Array([1, 2, 3, 4]),
+  });
+  const j = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(j));
+  assert.match(j.transcript, /25k/);
+  assert.equal(j.constraints.budget, 25000);
+  assert.deepEqual(j.constraints.dates, ["2027-01-02"]);
+  assert.ok(j.constraints.avoidTags.includes("boat"));
+});
