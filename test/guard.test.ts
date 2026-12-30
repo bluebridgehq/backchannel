@@ -36,3 +36,4 @@ const clean = [
   "Let's pick something outdoors",
   "Count me in for whatever the group can do",
 ];
+for (const c of clean) test(`passes: ${c}`, () => assert.equal(check(ada, c).ok, true, JSON.stringify(check(ada, c))));
