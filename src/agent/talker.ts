@@ -36,7 +36,12 @@ export function buildPrompt(ctx: PublicContext, phase: "open" | "react" | "close
 }
 
 export async function talk(ctx: PublicContext, phase: "open" | "react" | "close", chat: ChatCall): Promise<{ text: string; suggest: string[] }> {
-  const raw = await chat(buildPrompt(ctx, phase), { json: true, temperature: 0.8, maxTokens: 140 });
+  let raw: string;
+  try {
+    raw = await chat(buildPrompt(ctx, phase), { json: true, temperature: 0.8, maxTokens: 140 });
+  } catch {
+    return { text: { open: "Happy to find a time that works for everyone.", react: "Sounds good, let's see what the vote says.", close: "Thanks all, see you there." }[phase], suggest: [] };
+  }
   const ids = new Set(ctx.candidates.map((c) => c.id));
   try {
     const m = raw.match(/\{[\s\S]*\}/);

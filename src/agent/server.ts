@@ -158,7 +158,7 @@ const httpServer = createServer(async (req, res) => {
           { role: "user", content: `Records:\n${facts.join("\n")}\n\nQuestion: ${q}` },
         ],
         { temperature: 0.2 },
-      );
+      ).catch(() => "The model is busy right now (free tier limit). The public log on this page has every step, so the answer is there too.");
       return send(res, 200, { answer, records: facts.length, via: hits.length ? "pinecone" : "public log" });
     }
 
