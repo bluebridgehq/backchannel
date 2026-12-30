@@ -91,7 +91,7 @@ With the demo calendars, the first batch of slots has nothing that works for all
 npm test
 ```
 
-44 tests. The end to end suite starts the whole local platform and checks, among other things, that:
+46 tests. The end to end suite starts the whole local platform and checks, among other things, that:
 
 * the booked slot really fits all three calendars, and the invite in Box has the right time
 * no secret or calendar entry title appears anywhere in public, and none ever reached the talker's prompts
@@ -103,7 +103,9 @@ npm test
 
 `deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl, `fly auth login` and a Sprites token. It packs the app into a tarball (the repo is private), pushes it to each Sprite, registers two services per assistant, grants only `peer` between them, denies all egress, and adds a daily wake.
 
-Connectors are created in the Fly dashboard so keys never pass through the script. The LLM connector can point at any OpenAI compatible API with a free tier, for example Google Gemini's OpenAI compatible endpoint or an OpenRouter free model. Set `LLM_MODEL` and, if needed, `BC_LLM_PATH`. Free tiers may use prompts for training, which is fine here because the talker never sees a calendar.
+Connectors are created in the Fly dashboard so keys never pass through the script. The LLM connector uses OpenRouter with free models by default: `google/gemma-4-31b-it:free`, falling back to `z-ai/glm-5.3:free` when the first is busy (set `LLM_MODEL` and `LLM_FALLBACK` to change them). Free tiers may use prompts for training, which is fine here because the talker never sees a calendar.
+
+Free model limits on OpenRouter, without buying credits: 20 requests a minute and 50 a day, shared by all three Sprites. One booking uses 9 model calls, and "read it back" or "ask why" use one each, so that is about five bookings a day. If every model is busy, the assistants post a plain neutral line instead and the booking carries on, because the votes never depend on the model.
 
 Not yet checked against the live platform: the exact Sprites API path for a Sprite restoring its own checkpoint (`src/agent/platform.ts`, `restoreSelf`). It works against the local stand in.
 
