@@ -86,3 +86,29 @@ npm test
 * every nosy attack fails, at the layer that should stop it
 * an audit passes for an honest agent and catches a lying one
 * voice, ask why, read aloud, scheduled plans and rewind all work
+
+## Deploy to Sprites
+
+`deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl 0.5.34 or newer, `fly auth login` and a Sprites token. It packs the app into a tarball (the repo is private), pushes it to each Sprite, registers two services per agent (`http` for the pages, `peer` for agent to agent traffic, relayed into the same process), grants only `peer` between agents, denies all egress, and adds a daily wake.
+
+Connectors are created in the Fly dashboard so keys never pass through the script. Checkpoints and audit forks go through the Sprites API using a Custom API connection, so the token stays in the gateway.
+
+On the free plan (3 Sprites in total, forks included) everything works except the audit and the nosy agent's fork replay, which need a fourth Sprite for a few seconds and get `402 free_plan_limit`.
+
+## What it does not claim
+
+* Agents are trusted to follow the protocol while it runs. A dishonest agent can lie, but the audit afterwards catches it.
+* Peer messages are not signed. Anyone with a peer grant could post a fake public event.
+* Vote totals are public by design, so the group learns which plans work for everyone. The privacy floor limits how much that reveals about any one budget, but it does not hide it completely.
+
+## Layout
+
+```
+src/shared/   field maths, secret sharing, commitments, the plan catalogue
+src/agent/    server, protocol, talker, keeper (judge, ledger, guard), vault, audit, nosy mode
+src/sim/      the local Sprites stand in and the demo setup
+src/web/      the shared table (a snow globe) and the private owner page
+deploy/       sprites.sh
+docs/         PRD.md and PLAN.md
+test/         node:test suites
+```
