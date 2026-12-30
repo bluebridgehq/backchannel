@@ -1,0 +1,14 @@
+{
+  "name": "backchannel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Your agent keeps your secrets, even from your friends' agents. Fly.io Hack-mas 2026.",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "dev": "node src/sim/run.ts",
+    "test": "node --test test/*.test.ts",
+    "e2e": "node --test test/e2e.test.ts"
+  },
+  "license": "MIT"
+}
