@@ -67,3 +67,8 @@ test("every agent holds the same public log", async () => {
   assert.equal(sig(logs[1]), sig(logs[0]));
   assert.equal(sig(logs[2]), sig(logs[0]));
 });
+
+test("no secret appears anywhere in public", async () => {
+  const text = publicText(await events());
+  for (const re of SECRET_PATTERNS) assert.ok(!re.test(text), `public text matched ${re}`);
+});
