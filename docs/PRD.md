@@ -94,3 +94,37 @@ Three friends, Ada, Bola and Chidi, are planning New Year's Day.
 - Protection against two agents colluding to pool their shares (the secret sharing is honest but curious with no collusion; we say so on the page).
 - Real money movement.
 - Hiding the agreed plan itself or the number of people.
+
+## 6. Privacy claims we make, and the ones we do not
+
+We claim, and test:
+
+- The chat model's prompt never contains any owner secret (test scans every prompt).
+- No outgoing chat message contains a private number within 15%, a private date, or a secret word (test runs a corpus of leaks through the guard).
+- From the vote alone, nobody learns how many people said no or who.
+- An agent never contributes to a vote that would shrink the public bounds on the group minimum budget below its owner's floor.
+- Every attack in nosy mode fails, and the error came from the platform, not from our code, where the platform is the one enforcing it (egress, grants, connector policy).
+- An audit fails if an agent voted differently from what its sealed constraints say.
+
+We do not claim:
+
+- That the agreed plan reveals nothing. If everyone can do a ₦32k plan, everyone learns that nobody's budget is below ₦32k. The leak accounting limits how far this goes; it cannot remove it.
+- Security against collusion or against Fly.io itself.
+
+## 7. Success measures for the hackathon
+
+- A judge can open the window and watch a full run with attacks in under 2 minutes, with no sign up.
+- Every Hack-mas partner connector we use does real work in the run (Box, Pinecone, Deepgram, a model).
+- Every Sprite feature listed in 5.2 is visible on screen with its real output.
+- The repo has tests for every privacy claim in section 6, and they pass in CI.
+
+## 8. Constraints
+
+- Free plan: 3 Sprites in total, forks included. The audit fork needs a fourth Sprite, so on the free plan the audit runs only where an upgraded org is available; the local build and the replay always show it.
+- Budget: zero. Local model through Ollama for development, a free tier model through a connector on Sprites.
+- Region: Sprites 2 runs in `iad` only.
+
+## 9. Open questions
+
+- Which model connector the user has access to (Gemini free tier or OpenRouter free models).
+- Whether the user can add a card so the $5 monthly credit applies (still capped at 3 Sprites).
