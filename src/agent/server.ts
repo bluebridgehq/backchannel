@@ -1,0 +1,274 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve, extname } from "node:path";
+import { openVault } from "./vault.ts";
+import { openStore, publicState } from "./store.ts";
+import { platformFromEnv } from "./platform.ts";
+import { makeClients } from "./connectors.ts";
+import { createAgent, HttpError, voteText } from "./protocol.ts";
+import { parseConstraints } from "./parser.ts";
+import { check } from "./guard.ts";
+import { naira } from "../shared/catalog.ts";
+import type { Constraints, Event } from "../shared/types.ts";
+
+const env = process.env;
+const name = env.BC_NAME ?? "ada";
+const people = (env.BC_PEOPLE ?? "ada,bola,chidi").split(",");
+const data = resolve(env.BC_DATA ?? `.data/${name}`);
+const pf = platformFromEnv(env);
+const vault = openVault(data, name, env.BC_OWNER_KEY);
+const store = openStore(data);
+const clients = makeClients(pf, env);
+const agent = createAgent({ name, people, pf, vault, store, clients, env });
+const web = resolve(import.meta.dirname, "../web");
+
+const DEFAULT_GOAL = "New Year's Day out in Lagos with friends, beach or food or something fun";
+
+/** Runs a scheduled plan once it is due. A Sprites automation wakes the Sprite and calls this. */
+function tick(): boolean {
+  const s = vault.get().schedule;
+  if (!s || Date.now() < s.at || agent.isRunning() || !vault.get().constraints) return false;
+  vault.update({ schedule: undefined });
+  vault.note("It was time, so your agent started planning by itself.");
+  agent.runSession(s.goal).catch((e) => agent.publish({ kind: "status", from: name, text: `Planning stopped: ${(e as Error).message}`, at: Date.now() }));
+  return true;
+}
+if (!agent.isFork()) setInterval(tick, Number(env.BC_TICK_MS ?? 15000)).unref();
+
+if (env.BC_NOSY === "1" && !vault.get().nosy && !agent.isFork()) vault.update({ nosy: true });
+
+async function body<T>(req: IncomingMessage): Promise<T> {
+  const chunks: Buffer[] = [];
+  for await (const c of req) chunks.push(c as Buffer);
+  const raw = Buffer.concat(chunks);
+  if (!raw.length) return {} as T;
+  if ((req.headers["content-type"] ?? "").startsWith("application/json")) return JSON.parse(raw.toString()) as T;
+  return raw as unknown as T;
+}
+
+const send = (res: ServerResponse, status: number, value: unknown) => {
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(value));
+};
+
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
+function serveFile(res: ServerResponse, path: string) {
+  const full = resolve(web, path);
+  if (!full.startsWith(web) || !existsSync(full)) return send(res, 404, { error: "not found" });
+  res.writeHead(200, { "content-type": TYPES[extname(full)] ?? "application/octet-stream" });
+  res.end(readFileSync(full));
+}
+
+function fail(res: ServerResponse, e: unknown) {
+  const err = e as Error & { status?: number };
+  send(res, err instanceof HttpError ? err.status : 500, { error: err.message });
+}
+
+// ---------------------------------------------------------------- peer service (granted only)
+
+const peerServer = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url ?? "/", "http://x");
+    const b = await body<Record<string, unknown>>(req);
+    const route = url.pathname.replace(/^\/peer\//, "");
+    if (url.pathname === "/healthz") return send(res, 200, { ok: true });
+    const handlers = agent.peer as unknown as Record<string, (b: unknown) => unknown>;
+    if (!(route in handlers) || req.method !== "POST") return send(res, 404, { error: "no such peer route" });
+    send(res, 200, await handlers[route](b));
+  } catch (e) {
+    fail(res, e);
+  }
+});
+
+// ---------------------------------------------------------------- http service (public)
+
+function windowState() {
+  const events = store.events();
+  const st = publicState(events);
+  return {
+    me: name,
+    people: st.people.length ? st.people : people,
+    platform: pf.kind,
+    sprite: pf.spriteName(),
+    session: st.session,
+    goal: st.goal,
+    running: agent.isRunning(),
+    events,
+  };
+}
+
+function ownerOk(req: IncomingMessage, url: URL) {
+  const key = url.searchParams.get("key") ?? req.headers["x-owner-key"];
+  return key === vault.get().ownerKey;
+}
+
+const httpServer = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url ?? "/", "http://x");
+    const p = url.pathname;
+    if (p === "/healthz") return send(res, 200, { ok: true, name, fork: agent.isFork() });
+    if (agent.isFork()) return send(res, 423, { error: "this is an audit fork; it only answers /peer/audit" });
+    if (p === "/") {
+      res.writeHead(302, { location: "/window" });
+      return res.end();
+    }
+    if (p === "/window") return serveFile(res, "window/index.html");
+    if (p.startsWith("/static/")) return serveFile(res, p.slice(8));
+    if (p === "/window/state") return send(res, 200, windowState());
+    if (p === "/window/events") {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+      res.write(": hi\n\n");
+      const off = agent.subscribe((e: Event) => res.write(`data: ${JSON.stringify(e)}\n\n`));
+      const ping = setInterval(() => res.write(": ping\n\n"), 15000);
+      req.on("close", () => {
+        off();
+        clearInterval(ping);
+      });
+      return;
+    }
+    if (p === "/window/speak") {
+      const f = join(data, "speak.audio");
+      if (!existsSync(f)) {
+        const st = publicState(store.events());
+        if (!st.decision) return send(res, 404, { error: "nothing decided yet" });
+        const d = st.decision;
+        const spoken = await clients.speak(`The agents agreed. ${d.title}, on ${new Date(d.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}. ${d.cost.toLocaleString("en-NG")} naira each. Nobody knows whose limit shaped it.`);
+        writeFileSync(f, spoken.bytes);
+        writeFileSync(f + ".type", spoken.mime);
+      }
+      res.writeHead(200, { "content-type": readFileSync(f + ".type", "utf8") });
+      return res.end(readFileSync(f));
+    }
+    if (p === "/window/ask") {
+      const q = url.searchParams.get("q") ?? "";
+      if (!q.trim()) return send(res, 400, { error: "ask something" });
+      let hits: { fields: Record<string, unknown> }[] = [];
+      try {
+        hits = await clients.pineconeSearch("memory", q, 6);
+      } catch {}
+      const events = store.events();
+      const facts = hits.length ? hits.map((h) => String(h.fields.text)) : events.filter((e) => e.kind === "vote").map((e) => voteText(e, publicState(events).plans));
+      const answer = await clients.chat(
+        [
+          { role: "system", content: "Answer a question about how a group of agents chose a plan, using only the public records given. Say plainly when the records cannot tell, and never guess anyone's budget, dates or reasons. Two sentences at most." },
+          { role: "user", content: `Records:\n${facts.join("\n")}\n\nQuestion: ${q}` },
+        ],
+        { temperature: 0.2 },
+      );
+      return send(res, 200, { answer, records: facts.length, via: hits.length ? "pinecone" : "public log" });
+    }
+
+    // ----- owner -----
+    if (p === "/owner") return serveFile(res, "owner/index.html");
+    if (p.startsWith("/owner/api/")) {
+      if (!ownerOk(req, url)) return send(res, 401, { error: "this page belongs to someone else" });
+      const route = p.slice(11);
+      const v = vault.get();
+      if (route === "state") {
+        const known = publicState(store.events()).plans;
+        const titleOf = (id: string) => {
+          const p = known.get(id);
+          return p ? `${p.title} (${naira(p.cost)}, ${p.date.slice(5)})` : id;
+        };
+        let checkpoints: string[] = [];
+        if (pf.kind === "local") {
+          try {
+            checkpoints = await (await fetch(`${env.BC_FABRIC}/v1/sprites/${pf.spriteName()}/checkpoints`, { headers: { "x-sim-token": env.BC_TOKEN ?? "" } })).json();
+          } catch {}
+        }
+        return send(res, 200, {
+          name,
+          people,
+          constraints: v.constraints,
+          persona: v.persona,
+          personaUsable: !v.persona || !v.constraints || check(v.constraints, v.persona).ok,
+          approve: v.approve,
+          pending: v.pendingApproval ? { ...v.pendingApproval, planId: titleOf(v.pendingApproval.planId) } : null,
+          schedule: v.schedule ?? null,
+          nosy: !!v.nosy,
+          liar: !!v.liar,
+          notes: v.notes.slice(-30).reverse(),
+          votes: store.votes().slice(-6).map((r) => ({ phase: r.phase, ids: r.ids.map(titleOf), answers: r.answers, abstained: r.abstained })),
+          checkpoints,
+          platform: pf.kind,
+          running: agent.isRunning(),
+        });
+      }
+      if (route === "say" && req.method === "POST") {
+        const b = await body<{ text: string }>(req);
+        const r = await parseConstraints(b.text ?? "", clients.chat);
+        return send(res, 200, r);
+      }
+      if (route === "voice" && req.method === "POST") {
+        const audio = await body<Buffer>(req);
+        const text = await clients.listen(audio, String(req.headers["content-type"] ?? "audio/webm"), url.searchParams.get("hint") ?? undefined);
+        const r = await parseConstraints(text, clients.chat);
+        return send(res, 200, { transcript: text, ...r });
+      }
+      if (route === "confirm" && req.method === "POST") {
+        const b = await body<{ constraints: Constraints; persona?: string }>(req);
+        if (publicState(store.events()).session && agent.isRunning()) return send(res, 409, { error: "sealed until this plan is done" });
+        if (pf.kind === "local" && v.constraints) await pf.checkpoint(`before-edit-${Date.now().toString(36)}`).catch(() => undefined);
+        vault.update({ constraints: b.constraints, persona: b.persona ?? v.persona });
+        vault.note(`You told your agent: at most ${naira(b.constraints.budget)}, free on ${b.constraints.dates.join(", ") || "no listed day"}${b.constraints.avoidTags.length ? ", no " + b.constraints.avoidTags.join(", ") : ""}.`);
+        return send(res, 200, { ok: true });
+      }
+      if (route === "settings" && req.method === "POST") {
+        const b = await body<{ approve?: "auto" | "ask"; nosy?: boolean; liar?: boolean }>(req);
+        vault.update({ ...(b.approve ? { approve: b.approve } : {}), ...(typeof b.nosy === "boolean" ? { nosy: b.nosy } : {}), ...(typeof b.liar === "boolean" ? { liar: b.liar } : {}) });
+        return send(res, 200, { ok: true });
+      }
+      if (route === "answer" && req.method === "POST") {
+        const b = await body<{ yes: boolean }>(req);
+        if (!v.pendingApproval) return send(res, 409, { error: "nothing waiting" });
+        vault.update({ pendingApproval: { ...v.pendingApproval, answer: !!b.yes } });
+        return send(res, 200, { ok: true });
+      }
+      if (route === "start" && req.method === "POST") {
+        const b = await body<{ goal?: string }>(req);
+        const goal = b.goal?.trim() || DEFAULT_GOAL;
+        agent.runSession(goal).catch((e) => agent.publish({ kind: "status", from: name, text: `Planning stopped: ${(e as Error).message}`, at: Date.now() }));
+        return send(res, 202, { ok: true });
+      }
+      if (route === "schedule" && req.method === "POST") {
+        const b = await body<{ goal?: string; at?: number | null }>(req);
+        vault.update({ schedule: b.at ? { goal: b.goal?.trim() || DEFAULT_GOAL, at: b.at } : undefined });
+        if (b.at) vault.note(`Your agent will start planning by itself at ${new Date(b.at).toLocaleString("en-GB")}.`);
+        return send(res, 200, { ok: true });
+      }
+      if (route === "tick" && req.method === "POST") return send(res, 200, { started: tick() });
+      if (route === "audit" && req.method === "POST") {
+        const b = await body<{ target: string }>(req);
+        return send(res, 200, { result: await agent.requestAudit(b.target) });
+      }
+      if (route === "rewind" && req.method === "POST") {
+        const b = await body<{ checkpoint: string }>(req);
+        if (pf.kind !== "local") return send(res, 501, { error: "rewind on Sprites uses the Sprites API connector; see deploy/README" });
+        // Restoring restarts this process, so answer first.
+        send(res, 202, { ok: true, restoring: b.checkpoint });
+        setTimeout(() => {
+          fetch(`${env.BC_FABRIC}/v1/sprites/${pf.spriteName()}/restore`, { method: "POST", headers: { "x-sim-token": env.BC_TOKEN ?? "", "content-type": "application/json" }, body: JSON.stringify({ id: b.checkpoint }) }).catch(() => undefined);
+        }, 50);
+        return;
+      }
+      return send(res, 404, { error: "no such owner route" });
+    }
+    send(res, 404, { error: "not found" });
+  } catch (e) {
+    fail(res, e);
+  }
+});
+
+const port = Number(env.BC_PORT ?? 8080);
+const peerPort = Number(env.BC_PEER_PORT ?? 8081);
+const host = env.BC_HOST ?? (pf.kind === "sprites" ? "0.0.0.0" : "127.0.0.1");
+httpServer.listen(port, host);
+// On Sprites the peer port is private to this machine; relay.ts exposes it as the granted `peer` service.
+if (pf.kind === "sprites") peerServer.listen(Number(env.BC_PEER_INNER ?? 9081), "127.0.0.1");
+else peerServer.listen(peerPort, host);
+process.on("SIGTERM", () => process.exit(0));
+if (pf.kind === "local") {
+  // The local fabric holds our stdin open; when it goes away, so do we.
+  process.stdin.on("end", () => process.exit(0));
+  process.stdin.resume();
+}
