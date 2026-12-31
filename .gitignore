@@ -2,3 +2,4 @@ node_modules/
 .sim/
 .data/
 *.log
+deploy/.owner-keys

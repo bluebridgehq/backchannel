@@ -28,6 +28,8 @@ PEOPLE=(${PEOPLE:-ada bola chidi})
 API="https://api.sprites.dev/v1"
 RUN=0
 [[ "${1:-}" == "--run" ]] && RUN=1
+# Owner keys are kept here (never committed) so a second run keeps everyone's private link.
+KEYS=deploy/.owner-keys
 
 say() { printf '\n# %s\n' "$*"; }
 do_() {
@@ -48,7 +50,11 @@ done
 
 say "2. Install the app, check Node, and register the two services"
 for p in "${PEOPLE[@]}"; do
-  key=$(openssl rand -hex 12)
+  key=$(grep -s "^$p=" "$KEYS" | cut -d= -f2 || true)
+  if [[ -z $key ]]; then
+    key=$(openssl rand -hex 12)
+    [[ $RUN == 1 ]] && echo "$p=$key" >>"$KEYS" && chmod 600 "$KEYS"
+  fi
   echo "#   owner link for $p: https://<$p url>/owner?key=$key   (keep it private)"
   box_conn="CONN_BOX_$p"; box_folder="BOX_FOLDER_$p"
   envs="--env BC_PLATFORM=sprites --env BC_NAME=$p --env BC_PEOPLE=$people_csv --env BC_OWNER_KEY=$key --env BC_ROLES=\${ROLES:-ada:Nurse,bola:Designer,chidi:PhD_student}"
@@ -66,7 +72,7 @@ for p in "${PEOPLE[@]}"; do
 done
 
 say "3. Grants: agents may reach each other's peer service, nothing else (no grant for http or sprite.exec)"
-do_ "fly sprites grants create -o $ORG bc-peer --service peer --source-label backchannel --target-label backchannel"
+do_ "fly sprites grants create -o $ORG bc-peer --service peer --source-label backchannel --target-label backchannel 2>/dev/null || echo '#   grant already there'"
 
 say "4. Egress: deny everything; the connector gateway is internal, so it keeps working"
 for p in "${PEOPLE[@]}"; do
@@ -83,7 +89,8 @@ TXT
 
 say "6. A daily wake so scheduled plans start while the Sprites sleep"
 for p in "${PEOPLE[@]}"; do
-  do_ "fly sprites automations create -o $ORG $p daily-wake --cron '0 9 * * *' --timezone Africa/Lagos --wake"
+  do_ "fly sprites automations create -o $ORG $p daily-wake --cron '0 9 * * *' --timezone Africa/Lagos --wake 2>/dev/null || echo '#   daily wake already there'"
 done
 
+say "Later code changes: commit them, then run deploy/update.sh (keeps the links and settings)"
 say "Done. Open https://<ada url>/window to watch, and each owner link to talk to your own agent."
