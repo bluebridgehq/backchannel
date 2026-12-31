@@ -526,7 +526,16 @@ $("askForm").addEventListener("submit", async (ev) => {
     $("answer").textContent = r.answer ?? r.error;
   } catch { $("answer").textContent = "Could not reach the assistant. Try again in a moment."; }
 });
-$("speak").addEventListener("click", () => new Audio("/window/speak?t=" + Date.now()).play());
+let voice = null;
+$("speak").addEventListener("click", () => {
+  if (voice) return voice.stop();
+  const a = new Audio("/window/speak?t=" + Date.now());
+  const done = () => { a.pause(); voice = null; $("speak").textContent = "Hear it"; };
+  voice = { stop: done };
+  a.onended = a.onerror = done;
+  $("speak").textContent = "Stop";
+  a.play().catch(done);
+});
 boot();
 </script>
 </body>
