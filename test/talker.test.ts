@@ -92,3 +92,21 @@ test("the three openers get different options and different angles", async () =>
   const r = await talk({ ...four, me: "bola" }, "open", async () => '{"text":"Which of these would Tolu use most?","suggest":["a","b"]}');
   assert.deepEqual(r.suggest, ["b"]);
 });
+
+test("a busy first model is asked again after a short wait before the backup is used", async () => {
+  process.env.BC_RETRY_SCALE = "0";
+  const { makeClients } = await import("../src/agent/connectors.ts?retry");
+  const asked: string[] = [];
+  let busy = 1;
+  const pf = {
+    gateway: async (_p: string, conn: string) => {
+      asked.push(conn);
+      if (conn === "first" && busy-- > 0) return new Response('{"error":"Too many concurrent requests"}', { status: 429, headers: { "retry-after": "1" } });
+      return new Response(JSON.stringify({ choices: [{ message: { content: `{"text":"From ${conn}.","suggest":[]}` } }] }), { status: 200 });
+    },
+  };
+  const { chat } = makeClients(pf as never, { BC_CONN_LLM: "first", BC_LLM_MODEL: "m1", BC_CONN_LLM_BACKUP: "second", BC_LLM_BACKUP_MODEL: "m2" });
+  const r = await talk(ctx, "open", chat);
+  assert.deepEqual(asked, ["first", "first"]);
+  assert.equal(r.text, "From first.");
+});

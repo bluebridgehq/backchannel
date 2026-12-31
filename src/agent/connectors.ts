@@ -40,13 +40,22 @@ export function connFromEnv(env = process.env): { ids: ConnIds; providers: Provi
 export type Msg = { role: "system" | "user" | "assistant"; content: string };
 
 const MODEL_TIMEOUT_MS = 30_000;
+const RETRY_SCALE = Number(process.env.BC_RETRY_SCALE ?? 1);
 
 export function makeClients(pf: Platform, env = process.env) {
   const c = connFromEnv(env);
   const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-  async function ask(provider: string, conn: string, path: string, body: Record<string, unknown>): Promise<string> {
-    const r = await pf.gateway(provider, conn, path, { ...json(body), signal: AbortSignal.timeout(MODEL_TIMEOUT_MS) });
+  async function ask(provider: string, conn: string, path: string, body: Record<string, unknown>, retries = 0): Promise<string> {
+    let r = await pf.gateway(provider, conn, path, { ...json(body), signal: AbortSignal.timeout(MODEL_TIMEOUT_MS) });
+    // Too many requests: wait as long as asked (a few seconds at most) and try again.
+    for (let i = 0; r.status === 429 && i < retries; i++) {
+      const wait = Math.min(10, Number(r.headers.get("retry-after")) || 3 * (i + 1));
+      console.warn(`[model] ${r.status}, waiting ${wait}s and asking again`);
+      await r.body?.cancel();
+      await new Promise((ok) => setTimeout(ok, wait * 1000 * RETRY_SCALE));
+      r = await pf.gateway(provider, conn, path, { ...json(body), signal: AbortSignal.timeout(MODEL_TIMEOUT_MS) });
+    }
     if (!r.ok) throw new Error(`model ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const data = (await r.json()) as { choices: { message: { content: string } }[] };
     return data.choices[0]?.message?.content ?? "";
@@ -65,7 +74,7 @@ export function makeClients(pf: Platform, env = process.env) {
       return b;
     };
     try {
-      const text = await ask(c.providers.llm, c.ids.llm, c.llmPath, body(c));
+      const text = await ask(c.providers.llm, c.ids.llm, c.llmPath, body(c), 2);
       if ((!text.trim() || (opts.usable && !opts.usable(text))) && c.backup) throw new Error(`model gave no usable reply (${text.length} characters)`);
       return text;
     } catch (e) {
