@@ -100,6 +100,23 @@ function serveFile(res: ServerResponse, path: string) {
   res.end(readFileSync(full));
 }
 
+/** The latest "same answers, same record" run, written by npm run prove:record and shipped with the app. */
+function proofData() {
+  const f = resolve(import.meta.dirname, "../../docs/proof/same-record.json");
+  if (!existsSync(f)) return { sameRecord: null };
+  const d = JSON.parse(readFileSync(f, "utf8")) as { ran: string; summary: Record<string, { pairs: number; same: number; tables: number }>; results: { kind: string }[] };
+  const all = Object.values(d.summary);
+  return {
+    sameRecord: {
+      ran: d.ran,
+      pairs: all.reduce((n, x) => n + x.pairs, 0),
+      same: all.reduce((n, x) => n + x.same, 0),
+      byKind: d.summary,
+      samples: KINDS.flatMap((k) => d.results.filter((r) => r.kind === k).slice(0, 12)),
+    },
+  };
+}
+
 function fail(res: ServerResponse, e: unknown) {
   const err = e as Error & { status?: number };
   send(res, err instanceof HttpError ? err.status : 500, { error: err.message });
@@ -152,6 +169,8 @@ const httpServer = createServer(async (req, res) => {
     if (agent.isFork()) return send(res, 423, { error: "this is an audit fork; it only answers /peer/audit" });
     if (p === "/") return serveFile(res, "home/index.html");
     if (p === "/window") return serveFile(res, "window/index.html");
+    if (p === "/proof") return serveFile(res, "proof/index.html");
+    if (p === "/proof/data") return send(res, 200, proofData());
     if (p.startsWith("/static/")) return serveFile(res, p.slice(8));
     if (p === "/window/state") return send(res, 200, windowState());
     if (p === "/window/events") {
