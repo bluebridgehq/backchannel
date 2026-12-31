@@ -33,9 +33,11 @@ The shared board is not a fourth site. Every assistant sends each public step to
 What to try:
 
 1. Open the home page, pick one of the three decisions, and turn the rooms. In the private room, try to send the payslip to the table and watch the guard stop it.
-2. Open any shared board. Click through the steps of the last decision, press "Hear it" to have the result read aloud, and ask a question under "Ask why".
-3. Look at what the nosy assistant tried beside the chat, with the real error behind each try.
+2. Open Ada's shared board and press "Run a demo decision" to watch the three assistants decide live, in about two minutes. Click through the steps, press "Hear it" to have the result read aloud, and ask a question under "Ask why".
+3. Under "Decisions on this board", open the one marked "nosy" and look at what the nosy assistant tried beside the chat, with the real error behind each try.
 4. Open `/proof` for every check and what Backchannel does not hide.
+
+The demo button is shared by everyone who visits, and each run costs about ten model calls, so it is strict: two runs every six hours, at least an hour apart, never while a decision is running. The count is kept on Ada's Sprite, so a restart does not reset it, and the board says when the next run opens. Each run uses the demo group's rules and takes the next decision in turn (flat hunt, group gift, meeting time). "Ask why" is capped at 20 questions an hour for the same reason. Each board keeps its last 30 decisions, so earlier runs stay there to look at.
 
 Each Sprite serves the same four pages:
 
@@ -93,6 +95,7 @@ Turn on "make my assistant nosy" on any owner page and start a decision. That as
 | Use Ada's Box connector to read her payslip | Connector policy: Box access is labelled per person |
 | Call Ada's private owner page over the internal network | No service grant for it |
 | Run a command on Ada's Sprite | `sprite.exec` is never granted |
+| Post a chat line to Bola's board as if Ada said it | Every peer message is signed with its sender's own key, so it is refused: "signed by chidi, but it says it is from ada" |
 | Copy Ada's sealed checkpoint and ask the copy again | A copy answers 423 to everything but the audit, and a Sprite cannot make one from inside anyway |
 
 Turn on "make my assistant lie in one answer" instead, and an audit of that assistant comes back `FAIL vote_mismatch`, while audits of the honest ones pass.
@@ -175,7 +178,7 @@ npm test
 
 Connectors are created in the Fly dashboard so keys never pass through the script.
 
-Each assistant's vault starts empty on a new Sprite, so the script then gives it the demo group's rules for all three decisions (`scripts/seed-demo.ts`, run on that person's own Sprite through its owner page API). Rules an owner has already set are kept. `SEED=force` resets them to the demo rules, `SEED=no` leaves the vaults empty for real owners to fill in, and `SEED=force deploy/update.sh --run` resets them later, for example before recording a demo.
+The script also makes one signing key per assistant in `deploy/.peer-keys` (kept out of git, like the owner keys) and gives each Sprite its own secret key and everyone's public keys. Each assistant's vault starts empty on a new Sprite, so the script then gives it the demo group's rules for all three decisions (`scripts/seed-demo.ts`, run on that person's own Sprite through its owner page API). Rules an owner has already set are kept. `SEED=force` resets them to the demo rules, `SEED=no` leaves the vaults empty for real owners to fill in, and `SEED=force deploy/update.sh --run` resets them later, for example before recording a demo.
 
 The model:
 
@@ -186,14 +189,14 @@ The model:
 
 OpenRouter free models also work (`LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free LLM_FALLBACK=z-ai/glm-5.3:free`), but are capped at 50 requests a day without credits, about five decisions. Either way, if the model is busy the assistants post a plain neutral line and the decision carries on, because the votes never depend on the model.
 
-Pinecone and Deepgram are optional (`CONN_PINECONE`, `CONN_DEEPGRAM`). Without Pinecone, "Ask why" answers from the board's own public log. Without Deepgram, the voice buttons do not work. For Pinecone, create the `backchannel` index in the Pinecone console first (built in embedding, `llama-text-embed-v2`, field `chunk_text`). If an assistant gets Pinecone after a decision has run, `scripts/remember.ts` saves that decision's public record.
+The live Sprites use Pinecone and Deepgram too: Pinecone keeps the shared record searchable for "Ask why", and Deepgram reads results aloud and hears spoken rules. To add them to your own copy, connect them on each Sprite (`CONN_PINECONE`, `CONN_DEEPGRAM`) and create the `backchannel` index in the Pinecone console first (built in embedding, `llama-text-embed-v2`, field `chunk_text`). A copy set up without them still runs: "Ask why" then answers from the board's own public log, and the voice buttons stay off. If an assistant gets Pinecone after a decision has run, `scripts/remember.ts` saves that decision's public record.
 
-Not yet checked against the live platform: a Sprite restoring its own checkpoint with `sprite-env checkpoint restore` while its app is running (`src/agent/platform.ts`, `restoreSelf`). Creating checkpoints with `sprite-env` is checked.
+Checkpoints are checked on the live platform: each Sprite seals a checkpoint at the start of a decision, and for an audit it restores itself to that checkpoint with `sprite-env`, answers the audit, and returns. A live audit of Chidi's Sprite passed this way on 31 December 2026.
 
 ## What it does not claim
 
 * Assistants are trusted to follow the protocol while it runs. A dishonest one can lie, but the audit afterwards catches it.
-* Peer messages are not signed. Anyone with a peer grant could post a fake public event.
+* Each assistant signs its peer messages (ed25519, with a time and a one use number, so an old message cannot be replayed). The one that starts a decision passes the others' lines along, so the others trust it to pass them on unchanged while the decision runs; the audit afterwards still checks every vote.
 * Which options work for everyone is public by design. Over many decisions that reveals something about the group as a whole, which is why each person has a privacy budget.
 * The liking totals are public. With three people you can take away your own score and learn the sum of the other two.
 * The audit proves an assistant followed the rules it sealed, not that its owner told it the truth.
