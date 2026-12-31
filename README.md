@@ -1,5 +1,7 @@
 # Backchannel
 
+[![tests](https://github.com/bluebridgehq/backchannel/actions/workflows/test.yml/badge.svg)](https://github.com/bluebridgehq/backchannel/actions/workflows/test.yml)
+
 **Shared decisions. Private limits.** A group decides together, and nobody has to say the private part out loud.
 
 Ada, Bola and Chidi share a life: a flat hunt, a gift for a friend, an hour to sign a lease. Each has an AI assistant on their own Fly.io Sprite. Each assistant knows what its owner would rather not say: the real budget, the payslip, why Tuesday morning is impossible. The three assistants meet on a shared board, find the options that work for everyone, pick the one they like most overall, and write it to a shared Box folder. When an option does not work for someone, it simply drops out. Nobody learns whose no it was, or why.
@@ -19,7 +21,7 @@ Built for Fly.io Hack-mas.
 * Every trick of the nosy assistant fails, each at the layer that should stop it. In the tests, an assistant told to lie fails its audit while the honest ones pass.
 * Box holds the payslips, each person's rules file, an ideas inbox that starts decisions, and a decision log that gains a version every time.
 * Voice through Deepgram and a shared memory through Pinecone, both live.
-* 81 tests, no packages to install.
+* 83 tests, no packages to install, run on every push by GitHub Actions.
 
 ## Try it live
 
@@ -185,7 +187,7 @@ The owner page reads your payslip, keeps every line private, and if you give no 
 npm test
 ```
 
-71 tests. The end to end suite starts the whole local platform and checks, among other things, that:
+83 tests, also run by GitHub Actions on every push. The end to end suite starts the whole local platform and checks, among other things, that:
 
 * the chosen flat really fits all three budgets and dealbreakers, and the shared Box file names it
 * no employer, debt, pay figure or budget appears anywhere in public, and none ever reached the talker's prompts
