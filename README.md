@@ -195,6 +195,19 @@ npm test
 * a group gift and a meeting time run start to finish, an idea dropped in shared Box starts a decision, a rules file in Box is read, and the decision log gains a version each time
 * different secrets with the same answers leave the very same record (a small run of the proof above)
 
+## Run it for your own group
+
+Ada, Bola and Chidi are a demo. To use it for a real decision with your own flatmates, friends or team:
+
+1. **Pick the names.** `PEOPLE="tolu kemi seyi"` (lower case, no spaces) and `ROLES="tolu:Nurse,kemi:Designer,seyi:Student"`. Each person gets their own Sprite and their own assistant.
+2. **Connect a model.** In the Fly dashboard, make a Custom API connection to any OpenAI compatible chat endpoint and export its id as `CONN_LLM`, with `LLM_MODEL`. Box (one connection per person, so no one can open another's folder), Pinecone and Deepgram are optional.
+3. **Deploy with empty vaults.** Run `SEED=no DEMO=off ORG=your-org deploy/sprites.sh` first and read the commands it prints. Then run it again with `--run`. `SEED=no` keeps the demo rules out, and `DEMO=off` hides the shared demo button.
+4. **Send each person their own link, privately.** The script prints one owner link per person and keeps the keys in `deploy/.owner-keys`. Send each link by a private message, never in the group chat: the link is the only key to that person's page.
+5. **Everyone sets their own rules.** On their private page each person writes their limit, dealbreakers and the words they never want said, or reads them in by voice, or drops a payslip in their own Box folder for the assistant to read.
+6. **Start a decision.** From any private page, or by saving an idea file in the shared Box folder. Everyone watches the same board at `/window` on the first person's Sprite.
+
+Who runs the script holds the Fly org, so they could open any Sprite. That is fine for a group that trusts its organiser with the servers but not with each other's numbers. A group that trusts nobody needs each Sprite in its owner's own org, which Backchannel does not do yet. Sprites and the model are billed by their providers; a free OpenRouter model covers about five decisions a day.
+
 ## Deploy to Sprites
 
 `deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl and `fly auth login`. It packs the app into a tarball, pushes it to each Sprite, registers two services per assistant, grants only `peer` between them, denies all egress, and adds a daily wake.

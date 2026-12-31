@@ -21,6 +21,7 @@
 #   CONN_BOX_ada, CONN_BOX_bola, CONN_BOX_chidi      optional, one Box connection per person (deploy/box has
 #                                                    a demo payslip.txt for each person's folder)
 #   BOX_FOLDER_ada, BOX_FOLDER_bola, BOX_FOLDER_chidi, BOX_FOLDER_SHARED   Box folder ids
+#   DEMO            on (default) shows the shared demo button on the first person's board, off hides it
 #   SEED            yes (default) gives each assistant the demo rules unless its owner set some,
 #                   force resets them to the demo rules, no leaves the vaults empty
 #
@@ -72,7 +73,7 @@ for p in "${PEOPLE[@]}"; do
   envs+=" --env BC_CONN_LLM_BACKUP=\${CONN_LLM_BACKUP:-} --env BC_LLM_BACKUP_PROVIDER=\${LLM_BACKUP_PROVIDER:-custom_api} --env BC_LLM_BACKUP_PATH=\${LLM_BACKUP_PATH:-/v1/chat/completions} --env BC_LLM_BACKUP_MODEL=\${LLM_BACKUP_MODEL:-} --env BC_LLM_BACKUP_FALLBACK=\${LLM_BACKUP_FALLBACK:-} --env BC_LLM_BACKUP_REASONING=\${LLM_BACKUP_REASONING:-}"
   envs+=" --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
   envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
-  envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"
+  envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081 --env BC_DEMO=\${DEMO:-on}"
   secret=$(node --experimental-strip-types scripts/peer-keys.ts "$PEER_KEYS" --secret "$p" 2>/dev/null || true)
   [[ -n $secret ]] && envs+=" --env BC_PEER_SECRET=$secret --env BC_PEER_PUBS=$pubs"
   # One assistant watches the shared folder for idea files, so two never start the same idea.
