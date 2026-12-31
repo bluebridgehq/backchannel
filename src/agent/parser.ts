@@ -1,6 +1,6 @@
 /** Owner side only: turns a payslip and what the owner said into a budget and rules for them to confirm. */
 import type { Constraints, MoneyLine } from "../shared/types.ts";
-import { FEATURES, LISTINGS } from "../shared/listings.ts";
+import { SLOT_WORDS, useCase, type Kind } from "../shared/usecases.ts";
 import { numbersIn } from "./guard.ts";
 import type { ChatCall } from "./talker.ts";
 
@@ -9,7 +9,11 @@ export const DEFAULTS: Constraints = { maxShare: 900, dealbreakers: [], prefer: 
 /** Rent is usually kept to about a third of take home pay. Only used when the owner gives no number. */
 export const RENT_SHARE_OF_PAY = 0.35;
 
-const AREAS = [...new Set(LISTINGS.map((l) => l.area))];
+/** The features and areas the options of a use case carry, which is all a rule can name. */
+const vocab = (k: Kind) => {
+  const opts = useCase(k).options;
+  return { features: [...new Set(opts.flatMap((l) => l.features))], areas: [...new Set(opts.map((l) => l.area))] };
+};
 const KEY = /^[a-z][a-z-]{1,29}$/;
 
 /** Words people use, mapped to the features and areas listings carry. */
@@ -62,15 +66,22 @@ export function parsePayslip(text: string): { money: MoneyLine[]; netPay: number
 }
 
 /** Rules that do not need a model. Used to check and fill in what the model returns. */
-export function heuristic(text: string, base: Constraints = DEFAULTS): Constraints {
+export function heuristic(text: string, base: Constraints = DEFAULTS, kind: Kind = "flat"): Constraints {
   const t = text.toLowerCase();
   const c: Constraints = { ...base, dealbreakers: [...base.dealbreakers], prefer: { ...base.prefer }, money: [...base.money], secretWords: [...base.secretWords] };
+  const { features, areas } = vocab(kind);
   const cap = t.match(/(?:up to|at most|no more than|max(?:imum)?(?: of)?|budget(?: is| of)?|can (?:pay|do|afford))\s*(?:about|around)?\s*(£?\s*[\d,.]+k?|[a-z ]+? hundred(?: and [a-z -]+)?)(?:\s*(?:a|per|each)\s*month|\s*pcm|\b)/);
   if (cap) {
     const n = numbersIn(cap[1])[0];
-    if (n && n >= 100 && n <= 10_000) c.maxShare = n;
+    if (n && n >= (kind === "flat" ? 100 : 5) && n <= 10_000 && useCase(kind).money) c.maxShare = n;
   }
-  const things: [string, string][] = [...Object.entries(ALIASES), ...AREAS.map((a) => [a, a] as [string, string])];
+  if (kind === "meeting") {
+    for (const [words, id] of Object.entries(SLOT_WORDS)) {
+      if (new RegExp(`\\b(busy|not free|can'?t do|can'?t make|out)\\b[^.]*\\b${words}\\b`).test(t) && !c.dealbreakers.includes(id)) c.dealbreakers.push(id);
+    }
+  }
+  const aliases = kind === "flat" ? Object.entries(ALIASES) : [];
+  const things: [string, string][] = [...aliases, ...[...areas, ...features].map((a) => [a.replace(/-/g, " "), a] as [string, string])];
   for (const [word, key] of things) {
     const w = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (new RegExp(`\\b(no|not|never|won'?t|can'?t|refuse|nothing in|not in)\\s+(a\\s+|an\\s+|the\\s+|live\\s+(?:in|with)\\s+(?:a\\s+)?)?${w}s?\\b|\\b${w}s? (?:is|are) a dealbreaker`).test(t)) {
@@ -100,8 +111,10 @@ export function withPayslip(c: Constraints, text: string, ownerGaveBudget: boole
   return { constraints: clampConstraints(next), suggested };
 }
 
-export async function parseConstraints(text: string, chat: ChatCall | null, base: Constraints = DEFAULTS): Promise<{ constraints: Constraints; via: "model" | "rules" }> {
-  const rules = heuristic(text, base);
+export async function parseConstraints(text: string, chat: ChatCall | null, base: Constraints = DEFAULTS, kind: Kind = "flat"): Promise<{ constraints: Constraints; via: "model" | "rules" }> {
+  const rules = heuristic(text, base, kind);
+  const u = useCase(kind);
+  const { features, areas } = vocab(kind);
   if (!chat || !text.trim()) return { constraints: rules, via: "rules" };
   try {
     const raw = await chat(
@@ -109,9 +122,9 @@ export async function parseConstraints(text: string, chat: ChatCall | null, base
         {
           role: "system",
           content: [
-            "Extract a person's private flat hunting rules from what they said. Reply only with JSON:",
-            '{"maxShare": most they will pay per month for their share, in pounds, or null,',
-            ` "dealbreakers": [features or areas they will not accept, from ${JSON.stringify([...FEATURES, ...AREAS])}],`,
+            `Extract a person's private rules for ${u.task} from what they said. Reply only with JSON:`,
+            u.money ? `{"maxShare": most they will pay${kind === "flat" ? " per month" : ""} for their share, in pounds, or null,` : '{"maxShare": null,',
+            ` "dealbreakers": [${u.money ? "features or areas they will not accept" : "hours they are busy"}, from ${JSON.stringify(kind === "meeting" ? areas : [...features, ...areas])}],`,
             ` "prefer": {feature or area: weight -3 to 3},`,
             ' "secretWords": [employers, people, debts or private reasons they mention that must stay private]}',
           ].join("\n"),
