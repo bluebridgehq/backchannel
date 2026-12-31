@@ -11,6 +11,8 @@
 #                   its chat path is not /v1/chat/completions.
 #                   For OpenRouter instead: LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free
 #                   LLM_FALLBACK=z-ai/glm-5.3:free
+#   CONN_LLM_BACKUP optional second model (for example OpenAI), used when the first one errors or is
+#                   slow. Same kind of connection. Set LLM_BACKUP_MODEL, and LLM_BACKUP_PATH if needed.
 #   CONN_PINECONE, CONN_DEEPGRAM                     optional
 #   CONN_BOX_ada, CONN_BOX_bola, CONN_BOX_chidi      optional, one Box connection per person
 #   BOX_FOLDER_ada, BOX_FOLDER_bola, BOX_FOLDER_chidi, BOX_FOLDER_SHARED   Box folder ids
@@ -51,6 +53,7 @@ for p in "${PEOPLE[@]}"; do
   box_conn="CONN_BOX_$p"; box_folder="BOX_FOLDER_$p"
   envs="--env BC_PLATFORM=sprites --env BC_NAME=$p --env BC_PEOPLE=$people_csv --env BC_OWNER_KEY=$key --env BC_ROLES=\${ROLES:-ada:Nurse,bola:Designer,chidi:PhD_student}"
   envs+=" --env BC_CONN_LLM=\${CONN_LLM:?} --env BC_LLM_PROVIDER=\${LLM_PROVIDER:-custom_api} --env BC_LLM_PATH=\${LLM_PATH:-/v1/chat/completions} --env BC_LLM_MODEL=\${LLM_MODEL:?} --env BC_LLM_FALLBACK=\${LLM_FALLBACK:-}"
+  envs+=" --env BC_CONN_LLM_BACKUP=\${CONN_LLM_BACKUP:-} --env BC_LLM_BACKUP_PROVIDER=\${LLM_BACKUP_PROVIDER:-custom_api} --env BC_LLM_BACKUP_PATH=\${LLM_BACKUP_PATH:-/v1/chat/completions} --env BC_LLM_BACKUP_MODEL=\${LLM_BACKUP_MODEL:-}"
   envs+=" --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
   envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
   envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"

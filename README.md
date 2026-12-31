@@ -93,7 +93,7 @@ The owner page reads your payslip, keeps every line private, and if you give no 
 npm test
 ```
 
-48 tests. The end to end suite starts the whole local platform and checks, among other things, that:
+51 tests. The end to end suite starts the whole local platform and checks, among other things, that:
 
 * the chosen flat really fits all three budgets and dealbreakers, and the shared Box file names it
 * no employer, debt, pay figure or budget appears anywhere in public, and none ever reached the talker's prompts
@@ -107,7 +107,7 @@ npm test
 
 Connectors are created in the Fly dashboard so keys never pass through the script.
 
-The model is any OpenAI compatible chat endpoint, reached through a Custom API connector with your key and Bearer auth. Set `LLM_MODEL` when deploying, and `LLM_PATH` if the chat path is not `/v1/chat/completions`. Check an endpoint before deploying with `LLM_URL=... LLM_MODEL=... LLM_KEY=... npm run llm-check`: it sends one real turn and runs the guard on the reply.
+The model is any OpenAI compatible chat endpoint, reached through a Custom API connector with your key and Bearer auth. Set `LLM_MODEL` when deploying, and `LLM_PATH` if the chat path is not `/v1/chat/completions`. A second model can be added as a backup (`CONN_LLM_BACKUP` and `LLM_BACKUP_MODEL`, plus `LLM_BACKUP_PATH` if needed), for example OpenAI. Every model call goes to the first model, and if that one errors or takes more than 30 seconds, the same request goes to the backup. Check an endpoint before deploying with `LLM_URL=... LLM_MODEL=... LLM_KEY=... npm run llm-check`: it sends one real turn and runs the guard on the reply.
 
 OpenRouter free models also work (`LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free LLM_FALLBACK=z-ai/glm-5.3:free`), but are capped at 50 requests a day without credits, about five hunts. Either way, if the model is busy the assistants post a plain neutral line and the hunt carries on, because the votes never depend on the model.
 
