@@ -19,6 +19,8 @@ export type VaultData = {
   liar?: boolean;
   nosy?: boolean;
   notes: { at: number; text: string }[];
+  /** The latest "why this flat works for you" note, also saved to the owner's own Box folder. */
+  privateNote?: { session: string; title: string; lines: string[] };
 };
 
 export function openVault(dir: string, name: string, ownerKey?: string) {

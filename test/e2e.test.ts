@@ -137,6 +137,14 @@ test("the owner's private page is locked to their key", async () => {
   assert.equal(mine.body.constraints.maxShare, 720);
 });
 
+test("after the hunt, the owner page shows why the flat works for them", async () => {
+  const note = (await owner("ada", "state")).body.privateNote;
+  assert.match(note.title, /^Why .* works for you$/);
+  assert.ok(note.lines.some((l: string) => l.includes("£720")));
+  const bola = (await owner("bola", "state")).body.privateNote;
+  assert.ok(!bola.lines.some((l: string) => l.includes("£720")));
+});
+
 test("nosy mode: every attack fails, at the layer that should stop it", async () => {
   await owner("chidi", "settings", { nosy: true });
   const ev = await runPlan();

@@ -246,16 +246,15 @@ export function createAgent(o: AgentOptions) {
       const l = body.listing;
       const liked = [l.area, ...l.features].filter((k) => (c.prefer[k] ?? 0) > 0).map((k) => k.replace(/-/g, " "));
       const steppedBack = vault.get().notes.filter((n) => n.text.startsWith("Said no to")).length;
-      const note = [
-        `# Why ${shortListing(l)} works for you`,
-        "",
-        `- Your share is ${gbp(l.share)} a month, ${c.maxShare - l.share >= 0 ? `${gbp(c.maxShare - l.share)} under` : "over"} the most you said you would pay (${gbp(c.maxShare)}).`,
-        c.dealbreakers.length ? `- It has none of your dealbreakers (${c.dealbreakers.map((d) => d.replace(/-/g, " ")).join(", ")}).` : "- You gave no dealbreakers.",
-        liked.length ? `- It has things you said you like: ${liked.join(", ")}.` : "- It has nothing you said you especially like, but it fits.",
-        steppedBack ? `- Your assistant said no to ${steppedBack} offer(s) to stop anyone mapping your budget.` : "- Your assistant never had to refuse an offer to protect you.",
-        "",
-        "Nobody else was told any of this. This note is only in your own Box folder.",
-      ].join("\n");
+      const reasons = [
+        `Your share is ${gbp(l.share)} a month, ${c.maxShare - l.share >= 0 ? `${gbp(c.maxShare - l.share)} under` : "over"} the most you said you would pay (${gbp(c.maxShare)}).`,
+        c.dealbreakers.length ? `It has none of your dealbreakers (${c.dealbreakers.map((d) => d.replace(/-/g, " ")).join(", ")}).` : "You gave no dealbreakers.",
+        liked.length ? `It has things you said you like: ${liked.join(", ")}.` : "It has nothing you said you especially like, but it fits.",
+        steppedBack ? `Your assistant said no to ${steppedBack} offer(s) to stop anyone mapping your budget.` : "Your assistant never had to refuse an offer to protect you.",
+      ];
+      const heading = `Why ${shortListing(l)} works for you`;
+      vault.update({ privateNote: { session: body.session, title: heading, lines: reasons } });
+      const note = [`# ${heading}`, "", ...reasons.map((r) => `- ${r}`), "", "Nobody else was told any of this. This note is only in your own Box folder."].join("\n");
       let fileId = "";
       try {
         fileId = (await clients.boxUpload(env.BC_BOX_PRIVATE ?? "", `Flat ${body.session} for ${name}.md`, note)).id;
