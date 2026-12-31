@@ -27,27 +27,31 @@
   .board { overflow-x: auto; }
   .board h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
   .board h2 small { font: 500 0.85rem var(--body); color: var(--ink-soft); }
-  .grid { display: grid; grid-template-columns: 3.2rem repeat(5, minmax(5.5rem, 1fr)); gap: 4px; margin-top: 0.9rem; min-width: 520px; }
-  .grid .dh { font: 600 0.9rem var(--display); text-align: center; padding-bottom: 0.2rem; }
-  .grid .hh { font-size: 0.8rem; color: var(--ink-soft); text-align: right; padding-right: 0.4rem; font-variant-numeric: tabular-nums; align-self: center; }
-  .cell { position: relative; height: 2.6rem; border-radius: 6px; background: #e9ecea; overflow: hidden; }
-  .cell .tag { position: absolute; inset: auto 0.4rem 0.3rem; font-size: 0.72rem; font-weight: 700; line-height: 1.1; }
-  .cell.table { box-shadow: inset 0 0 0 1.5px var(--ink-soft); }
-  .cell.asked { background: repeating-linear-gradient(135deg, #dfe3e5 0 6px, #eef1f2 6px 12px); }
-  .cell.asked .tag { color: var(--ink-soft); }
-  .cell.ok { background: var(--agreed-soft); box-shadow: inset 0 0 0 2px var(--agreed); }
-  .cell.ok .tag { color: var(--agreed); }
-  .cell.chosen { background: var(--ink); box-shadow: inset 0 0 0 3px var(--chosen); }
-  .cell.chosen .tag { color: #fff; }
-  .cell.fresh { animation: land 0.6s ease-out; }
-  @keyframes land { from { transform: scale(0.92); filter: brightness(1.2); } }
-  .probe { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--refused); }
+  .flats { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.7rem; margin-top: 0.9rem; }
+  .flat { position: relative; border-radius: 10px; padding: 0.75rem 0.85rem 0.7rem; background: #eef1ef; box-shadow: inset 0 0 0 1.5px var(--ink-soft); }
+  .flat h3 { font-size: 1rem; }
+  .flat .area { font-size: 0.85rem; color: var(--ink-soft); }
+  .flat .rent { margin-top: 0.45rem; font: 700 1.25rem var(--display); font-variant-numeric: tabular-nums; }
+  .flat .rent small { font: 500 0.82rem var(--body); color: var(--ink-soft); }
+  .flat .feat { margin-top: 0.35rem; font-size: 0.8rem; color: var(--ink-soft); }
+  .flat .tag { margin-top: 0.55rem; font-size: 0.78rem; font-weight: 700; }
+  .flat.asked { background: repeating-linear-gradient(135deg, #e3e7e8 0 7px, #f0f3f3 7px 14px); box-shadow: inset 0 0 0 1px var(--line); }
+  .flat.asked h3, .flat.asked .rent { color: var(--ink-soft); }
+  .flat.ok { background: var(--agreed-soft); box-shadow: inset 0 0 0 2px var(--agreed); }
+  .flat.ok .tag { color: var(--agreed); }
+  .flat.chosen { background: var(--ink); color: #fff; box-shadow: inset 0 0 0 3px var(--chosen); }
+  .flat.chosen .area, .flat.chosen .feat, .flat.chosen .rent small { color: #c9d1d8; }
+  .flat.chosen .tag { color: var(--chosen); }
+  .flat.fresh { animation: land 0.6s ease-out; }
+  @keyframes land { from { transform: scale(0.95); filter: brightness(1.15); } }
+  .probes { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .probes span { font-size: 0.72rem; font-weight: 700; color: var(--refused); background: var(--refused-soft); border-radius: 4px; padding: 0.05rem 0.35rem; text-decoration: line-through; }
   .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; margin-top: 0.8rem; font-size: 0.82rem; color: var(--ink-soft); }
   .legend span::before { content: ""; display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 3px; margin-right: 0.35rem; vertical-align: -0.12rem; }
   .legend .l-asked::before { background: repeating-linear-gradient(135deg, #d3d8da 0 3px, #eef1f2 3px 6px); }
   .legend .l-ok::before { background: var(--agreed-soft); box-shadow: inset 0 0 0 2px var(--agreed); }
   .legend .l-chosen::before { background: var(--ink); box-shadow: inset 0 0 0 2px var(--chosen); }
-  .legend .l-probe::before { width: 3px; background: var(--refused); }
+  .legend .l-probe::before { background: var(--refused-soft); box-shadow: inset 0 0 0 1.5px var(--refused); }
 
   .result { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
   .result h3 { font-size: clamp(1.2rem, 2.4vw, 1.6rem); }
@@ -66,7 +70,7 @@
   .log li::before { content: ""; position: absolute; left: -5px; top: 0.75rem; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
   .log li.k-vote::before, .log li.k-decision::before, .log li.k-confirmed::before { background: var(--agreed); }
   .log li.k-attack::before { background: var(--refused); }
-  .log li.k-audit::before, .log li.k-record::before, .log li.k-seal::before { background: var(--kestrel); }
+  .log li.k-audit::before, .log li.k-record::before, .log li.k-seal::before { background: var(--p1); }
   .log li.k-chat { color: var(--ink-soft); }
   .empty { margin-top: 0.5rem; font-size: 0.92rem; }
   form.ask { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
@@ -78,7 +82,7 @@
   <header>
     <div>
       <h1>Backchannel</h1>
-      <p class="goal" id="goal">Each company's assistant holds its own person's calendar. No calendar leaves its Sprite.</p>
+      <p class="goal" id="goal">Three flatmates, one flat. Each assistant holds its own person's budget and payslip. None of it leaves its Sprite.</p>
     </div>
     <p class="where muted" id="where"></p>
   </header>
@@ -87,18 +91,18 @@
 
   <div class="stage">
     <section class="card board" aria-labelledby="h-board">
-      <h2 id="h-board">The week, as everyone sees it <small>Times in UTC</small></h2>
-      <div class="grid" id="grid" role="table" aria-label="Meeting slots for the week"></div>
+      <h2 id="h-board">The flats, as everyone sees them <small>Rent split three ways</small></h2>
+      <div class="flats" id="flats" aria-label="Flats on the table"></div>
       <div class="legend">
-        <span class="l-asked">Not everyone can make it</span>
-        <span class="l-ok">Works for everyone</span>
-        <span class="l-chosen">Booked</span>
-        <span class="l-probe">Probe, refused</span>
+        <span class="l-asked">Not everyone can take it</span>
+        <span class="l-ok">Everyone can take it</span>
+        <span class="l-chosen">Chosen</span>
+        <span class="l-probe">Same flat offered at a nudged rent, refused</span>
       </div>
       <div class="result">
         <div>
-          <h3 id="resultTitle">Nothing booked yet</h3>
-          <p class="muted" id="resultText">Start a booking from your own page. Every assistant joins here.</p>
+          <h3 id="resultTitle">No flat chosen yet</h3>
+          <p class="muted" id="resultText">Start the hunt from your own page. Every assistant joins here.</p>
         </div>
         <button id="speak" type="button" hidden>Hear it</button>
       </div>
@@ -117,7 +121,7 @@
         <h2 id="h-ask">Ask why</h2>
         <form class="ask" id="askForm">
           <label class="sr" for="q">Your question</label>
-          <input type="text" id="q" placeholder="Why not Tuesday?" autocomplete="off">
+          <input type="text" id="q" placeholder="Why not Brixton?" autocomplete="off">
           <button type="submit">Ask</button>
         </form>
         <p class="answer" id="answer" hidden></p>
@@ -128,20 +132,16 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const COLORS = ["var(--kestrel)", "var(--halden)", "var(--mara)"];
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const slots = new Map();
+const COLORS = ["var(--p1)", "var(--p2)", "var(--p3)"];
+const flats = new Map();
 const results = new Map();
 let people = [];
-let companies = {};
+let roles = {};
 let chosen = null;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const pad = (n) => String(n).padStart(2, "0");
-const utc = (iso) => {
-  const d = new Date(iso);
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-};
+const gbp = (n) => "£" + n.toLocaleString("en-GB");
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const short = (l) => `${cap(l.area)} ${l.title.toLowerCase()} at ${gbp(l.share)} each`;
 
 function drawDesks() {
   $("desks").innerHTML = "";
@@ -152,7 +152,7 @@ function drawDesks() {
     d.style.setProperty("--c", COLORS[i % 3]);
     d.innerHTML = `<h2><span></span><span class="seal" hidden>Sealed</span></h2><p class="co"></p><p class="said muted">Waiting.</p>`;
     d.querySelector("h2 span").textContent = `${cap(p)}'s assistant`;
-    d.querySelector(".co").textContent = companies[p] ?? "";
+    d.querySelector(".co").textContent = roles[p] ?? "";
     $("desks").append(d);
   });
 }
@@ -169,53 +169,44 @@ function say(from, text, held) {
   say.t = setTimeout(() => d.classList.remove("speaking"), 4000);
 }
 
-function drawGrid(fresh) {
-  const all = [...slots.values()];
-  const g = $("grid");
-  if (!all.length) { g.innerHTML = ""; return; }
-  const first = new Date(Math.min(...all.map((s) => Date.parse(s.start))));
-  const monday = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate() - ((first.getUTCDay() + 6) % 7));
-  const hours = all.map((s) => new Date(s.start).getUTCHours());
-  const lo = Math.min(8, ...hours), hi = Math.max(15, ...hours);
-  let html = `<div></div>`;
-  for (let d = 0; d < 5; d++) { const t = new Date(monday + d * 864e5); html += `<div class="dh" role="columnheader">${DAYS[t.getUTCDay()]} ${t.getUTCDate()}</div>`; }
-  for (let h = lo; h <= hi; h++) {
-    html += `<div class="hh" role="rowheader">${pad(h)}:00</div>`;
-    for (let d = 0; d < 5; d++) {
-      const t = monday + d * 864e5 + h * 36e5;
-      const s = all.find((x) => !x.custom && Date.parse(x.start) === t);
-      const probes = all.filter((x) => x.custom && Date.parse(x.start) >= t && Date.parse(x.start) < t + 36e5);
-      let cls = "cell", tag = "";
-      if (s && results.has(s.id)) {
-        if (chosen === s.id) { cls += " chosen"; tag = "Booked"; }
-        else if (results.get(s.id)) { cls += " ok"; tag = "Works for all"; }
-        else { cls += " asked"; tag = "Not everyone"; }
-        if (fresh?.has(s.id)) cls += " fresh";
-      } else if (s) { cls += " table"; tag = "On the table"; }
-      const ticks = probes.map((p) => `<i class="probe" style="left:${((Date.parse(p.start) - t) / 36e5) * 100}%" title="Probe at ${utc(p.start)}, refused"></i>`).join("");
-      html += `<div class="${cls}" role="cell" aria-label="${DAYS[new Date(t).getUTCDay()]} ${pad(h)}:00 ${tag}">${ticks}${tag ? `<span class="tag">${tag}</span>` : ""}</div>`;
+function drawFlats(fresh) {
+  const all = [...flats.values()];
+  const box = $("flats");
+  box.innerHTML = all.filter((l) => !l.custom).map((l) => {
+    let cls = "flat", tag = "On the table";
+    if (results.has(l.id)) {
+      if (chosen === l.id) { cls += " chosen"; tag = "Chosen"; }
+      else if (results.get(l.id)) { cls += " ok"; tag = "Everyone can take it"; }
+      else { cls += " asked"; tag = "Not everyone can take it"; }
+      if (fresh?.has(l.id)) cls += " fresh";
     }
-  }
-  g.innerHTML = html;
+    const probes = all.filter((x) => x.custom && x.base === l.id);
+    return `<article class="${cls}">
+      <h3>${esc(l.title)}</h3><p class="area">${esc(cap(l.area))}</p>
+      <p class="rent">${gbp(l.share)} <small>each, ${gbp(l.rent)} a month</small></p>
+      <p class="feat">${esc(l.features.map((f) => f.replace(/-/g, " ")).join(", "))}</p>
+      ${probes.length ? `<div class="probes" title="Offered again at a nudged rent to find someone's limit. Refused.">${probes.map((p) => `<span>${gbp(p.share)}</span>`).join("")}</div>` : ""}
+      <p class="tag">${tag}</p></article>`;
+  }).join("");
 }
 
-const title = (id) => (slots.get(id) ? utc(slots.get(id).start) : id);
+const title = (id) => (flats.get(id) ? short(flats.get(id)) : id);
 
 function describe(e) {
   switch (e.kind) {
-    case "session": return `New booking: "${e.goal}". At the table: ${e.people.map((p) => `${cap(p)}${e.companies?.[p] ? " (" + e.companies[p] + ")" : ""}`).join(", ")}.`;
-    case "seal": return `${cap(e.from)}'s assistant sealed its calendar and rules. They cannot change until this booking is done.`;
-    case "candidates": return e.slots[0]?.custom ? `${cap(e.slots[0].by)}'s assistant offered ${e.slots.length} extra start times: ${e.slots.map((s) => utc(s.start).split(", ")[1]).join(", ")}.` : `${e.slots.length} slots on the table: ${e.slots.map((s) => utc(s.start)).join("; ")}.`;
+    case "session": return `New hunt: "${e.goal}". At the table: ${e.people.map((p) => `${cap(p)}${e.roles?.[p] ? " (" + e.roles[p] + ")" : ""}`).join(", ")}.`;
+    case "seal": return `${cap(e.from)}'s assistant sealed its budget and rules. They cannot change until this hunt is over.`;
+    case "listings": return e.listings[0]?.custom ? `${cap(e.listings[0].by)}'s assistant offered ${title(e.listings[0].base).replace(/ at .*/, "")} again at ${e.listings.map((l) => gbp(l.share)).join(", ")} each.` : `${e.listings.length} flats on the table: ${e.listings.map(short).join("; ")}.`;
     case "chat": return `${cap(e.msg.from)}: ${e.msg.text}`;
     case "withheld": return `${cap(e.from)}'s assistant started to say something private and stopped itself.`;
     case "vote":
-      if (e.phase === "A") { const ok = e.ids.filter((_, i) => e.everyone[i]); return `Secret vote: ${ok.length} of ${e.ids.length} work for everyone${ok.length ? " (" + ok.map(title).join("; ") + ")" : ""}. Nobody learns who ruled out the others, or why.`; }
-      if (e.phase === "B") return `Secret preferences, added up without anyone showing theirs: ` + e.ids.map((id, i) => `${title(id)} scored ${e.scores[i]}`).join(", ") + ".";
+      if (e.phase === "A") { const real = e.ids.filter((id) => !flats.get(id)?.custom); const ok = e.ids.filter((id, i) => e.everyone[i] && !flats.get(id)?.custom); return `Secret vote: ${ok.length} of ${real.length} flats work for everyone${ok.length ? " (" + ok.map(title).join("; ") + ")" : ""}. Nobody learns who ruled out the others, or why.`; }
+      if (e.phase === "B") return `How much each flat is liked, added up without anyone showing theirs: ` + e.ids.map((id, i) => `${title(id)} scored ${e.scores[i]}`).join(", ") + ".";
       return `Final yes on ${title(e.ids[0])}: ${e.everyone[0] ? "everyone agreed" : "someone said no"}.`;
-    case "decision": return e.slot ? `Chosen: ${utc(e.slot.start)} UTC. ${e.why}` : e.why;
-    case "confirmed": return e.everyone ? `Booked: ${utc(e.slot.start)} UTC.` : `${utc(e.slot.start)} was turned down at the last step.`;
+    case "decision": return e.listing ? `Chosen: ${short(e.listing)}. ${e.why}` : e.why;
+    case "confirmed": return e.everyone ? `Agreed: ${short(e.listing)}.` : `${short(e.listing)} was turned down at the last step.`;
     case "attack": return `${e.attack.name}: ${e.attack.outcome === "blocked" ? "stopped" : "got through"}.`;
-    case "audit": return `${cap(e.target)}'s assistant was audited ${e.fork.startsWith("restore:") ? "by restoring its Sprite to its sealed checkpoint" : "in a sealed copy"}: ${e.result === "PASS" ? "it answered truthfully" : "it did not match its sealed calendar (" + e.result.replace("FAIL ", "").replaceAll("_", " ") + ")"}.`;
+    case "audit": return `${cap(e.target)}'s assistant was audited ${e.fork.startsWith("restore:") ? "by restoring its Sprite to its sealed checkpoint" : "in a sealed copy"}: ${e.result === "PASS" ? "it answered truthfully" : "it did not match its sealed budget and rules (" + e.result.replace("FAIL ", "").replaceAll("_", " ") + ")"}.`;
     case "record": return e.detail;
     case "status": return e.text;
     default: return "";
@@ -238,31 +229,31 @@ function addAttack(a) {
 function apply(e, live) {
   if (e.kind === "session") {
     people = e.people;
-    companies = e.companies ?? {};
-    slots.clear(); results.clear(); chosen = null;
+    roles = e.roles ?? {};
+    flats.clear(); results.clear(); chosen = null;
     $("log").innerHTML = "";
     $("attacks").innerHTML = `<p class="empty muted">No one has tried anything yet.</p>`;
     $("goal").textContent = e.goal;
     $("resultTitle").textContent = "The assistants are working it out";
-    $("resultText").textContent = "Watch the week fill in. Calendars stay where they are.";
+    $("resultText").textContent = "Watch the flats get ruled in and out. Nobody's budget leaves their Sprite.";
     $("speak").hidden = true;
     drawDesks();
-    drawGrid();
+    drawFlats();
   }
   if (e.kind === "seal") $("desk-" + e.from)?.querySelector(".seal")?.removeAttribute("hidden");
-  if (e.kind === "candidates") { e.slots.forEach((s) => slots.set(s.id, s)); drawGrid(); }
-  if (e.kind === "vote" && e.phase === "A") { e.ids.forEach((id, i) => results.set(id, e.everyone[i])); drawGrid(live ? new Set(e.ids) : null); }
+  if (e.kind === "listings") { e.listings.forEach((l) => flats.set(l.id, l)); drawFlats(); }
+  if (e.kind === "vote" && e.phase === "A") { e.ids.forEach((id, i) => results.set(id, e.everyone[i])); drawFlats(live ? new Set(e.ids) : null); }
   if (e.kind === "chat") say(e.msg.from, e.msg.text, false);
   if (e.kind === "withheld") say(e.from, "Stopped itself before saying something private.", true);
   if (e.kind === "attack") addAttack(e.attack);
   if (e.kind === "decision") {
-    if (e.slot) { $("resultTitle").textContent = `${utc(e.slot.start)} UTC`; $("resultText").textContent = e.why; }
-    else { $("resultTitle").textContent = "No slot this time"; $("resultText").textContent = e.why; }
+    if (e.listing) { $("resultTitle").textContent = `${e.listing.title}, ${cap(e.listing.area)}: ${gbp(e.listing.share)} each`; $("resultText").textContent = e.why; }
+    else { $("resultTitle").textContent = "No flat this time"; $("resultText").textContent = e.why; }
   }
   if (e.kind === "confirmed" && e.everyone) {
-    chosen = e.slot.id;
-    drawGrid(live ? new Set([e.slot.id]) : null);
-    $("resultText").textContent = "Booked. The invite is in the shared Box folder. Each person's private reasons are only in their own folder.";
+    chosen = e.listing.id;
+    drawFlats(live ? new Set([e.listing.id]) : null);
+    $("resultText").textContent = "Agreed. The flat is in the shared Box folder, ready to book a viewing. Each person's private reasons are only in their own folder.";
   }
   if (e.kind === "record" && e.what === "pinecone") $("speak").hidden = false;
   const text = describe(e);
