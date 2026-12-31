@@ -11,7 +11,8 @@
     "dev": "node src/sim/run.ts",
     "test": "node --test --test-concurrency=1 test/*.test.ts",
     "e2e": "node --test test/e2e.test.ts",
-    "llm-check": "node scripts/llm-check.ts"
+    "llm-check": "node scripts/llm-check.ts",
+    "prove:record": "node scripts/same-record.ts"
   },
   "license": "MIT"
 }
