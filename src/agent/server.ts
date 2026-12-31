@@ -109,10 +109,7 @@ const httpServer = createServer(async (req, res) => {
     const p = url.pathname;
     if (p === "/healthz") return send(res, 200, { ok: true, name, fork: agent.isFork() });
     if (agent.isFork()) return send(res, 423, { error: "this is an audit fork; it only answers /peer/audit" });
-    if (p === "/") {
-      res.writeHead(302, { location: "/window" });
-      return res.end();
-    }
+    if (p === "/") return serveFile(res, "home/index.html");
     if (p === "/window") return serveFile(res, "window/index.html");
     if (p.startsWith("/static/")) return serveFile(res, p.slice(8));
     if (p === "/window/state") return send(res, 200, windowState());
@@ -191,6 +188,7 @@ const httpServer = createServer(async (req, res) => {
           nosy: !!v.nosy,
           liar: !!v.liar,
           notes: v.notes.slice(-30).reverse(),
+          privateNote: v.privateNote ?? null,
           votes: store.votes().slice(-6).map((r) => ({ phase: r.phase, ids: r.ids.map(titleOf), answers: r.answers, abstained: r.abstained })),
           checkpoints,
           platform: pf.kind,

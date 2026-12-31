@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backchannel: find a flat together without showing anyone your payslip</title>
+<meta name="description" content="Three flatmates, three AI assistants, each on its own Fly.io Sprite. They pick the flat everyone can afford without anyone sharing a budget.">
+<link rel="stylesheet" href="/static/shared.css">
+<style>
+  body { font-size: 16px; line-height: 1.55; }
+  .hero { display: flex; flex-wrap: wrap; gap: 40px; align-items: center; padding: 24px 0 56px; }
+  .hero .copy { flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+  .hero h1 { font-size: clamp(36px, 4.4vw, 52px); line-height: 1.04; letter-spacing: -0.03em; }
+  .hero .lede { font-size: 19px; color: var(--soft); max-width: 520px; }
+  .hero .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero .cta .btn { min-height: 48px; padding: 0 22px; }
+  .hint { font-size: 14px; color: var(--muted); }
+  .show { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+
+  .stage { position: relative; border-radius: 16px; overflow: hidden; user-select: none; }
+  .world { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+  .face { position: absolute; box-sizing: border-box; }
+  #stepLayer, #tiles { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
+  #tiles button, .turns button { pointer-events: auto; }
+  .bill { position: absolute; left: 0; top: 0; transform-origin: 0 0; --x: 0px; --y: 0px; --z: 0px; }
+
+  #rooms { height: 560px; background: #dce3d8; perspective: 1500px; cursor: grab; touch-action: none; }
+  #rooms.dragging { cursor: grabbing; }
+  #rooms .world { width: 560px; height: 560px; margin: -280px 0 0 -280px; top: 52%; transform: scale(var(--fit, 1)) rotateX(60deg) rotateZ(calc(var(--rot) * 1deg)); }
+  #rooms .bill { --tilt: -60deg; transform: translate3d(var(--x), var(--y), var(--z)) rotateZ(calc(var(--rot) * -1deg)) rotateX(var(--tilt)) translate(-50%, -100%); }
+  .grid-floor { position: absolute; inset: 0; border-radius: 28px; background-color: #c9d2c4; background-image: repeating-linear-gradient(0deg, transparent 0 39px, #bac4b5 39px 40px), repeating-linear-gradient(90deg, transparent 0 39px, #bac4b5 39px 40px); }
+  .room { position: absolute; width: 130px; height: 110px; transform-style: preserve-3d; }
+  .room .front { color: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; line-height: 1.2; }
+  .room .front b { font: 800 20px var(--display); }
+  .room .roof { inset: 0; display: flex; align-items: center; justify-content: center; }
+  .table3d { position: absolute; border-radius: 50%; }
+  .chip { max-width: 200px; padding: 8px 12px; border-radius: 10px; background: var(--paper); font-size: 13px; font-weight: 600; line-height: 1.3; border: 1.5px solid var(--ink); box-shadow: 0 2px 0 var(--ink); }
+  .tok { position: absolute; left: 267px; top: 257px; width: 26px; height: 26px; border-radius: 4px; border: 2px solid var(--paper); transform: translate3d(0, 0, 44px); animation: send 2.6s ease-in-out infinite; }
+  @keyframes send { from { transform: translate3d(var(--fx), var(--fy), 110px); } 70%, to { transform: translate3d(0, 0, 44px); } }
+  .agreed { width: 230px; padding: 14px 16px; border-radius: 10px; background: var(--yellow); border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink); animation: rise 0.8s ease-out; }
+  .agreed small { display: block; font-size: 12px; font-weight: 600; }
+  .agreed b { display: block; font: 800 18px/1.2 var(--display); }
+  @keyframes rise { from { transform: translateY(60px); opacity: 0; } }
+  .turns { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
+  .turns button { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--paper); color: var(--ink); font: 700 18px var(--body); cursor: pointer; }
+
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 760px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .steps button { min-height: 64px; text-align: left; padding: 10px 14px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); font: 600 15px/1.3 var(--body); display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .steps button span { width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--ground); display: flex; align-items: center; justify-content: center; font: 800 15px var(--display); }
+  .steps button[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .steps button[aria-selected="true"] span { background: var(--yellow); color: var(--ink); }
+  .step-body { font-size: 17px; max-width: 640px; min-height: 54px; }
+
+  .band { background: var(--paper); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .band .wrap { padding-top: 64px; padding-bottom: 64px; display: flex; flex-direction: column; gap: 24px; }
+  .band-head { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: flex-end; justify-content: space-between; }
+  .band-head > div:first-child { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  h2.big { font-size: clamp(30px, 3.4vw, 40px); letter-spacing: -0.02em; max-width: 720px; }
+  .band-head p { color: var(--soft); max-width: 620px; }
+  .band-head .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .band-head .btn { min-height: 48px; padding: 0 20px; }
+
+  #vault { height: 620px; background: var(--ground); perspective: 1600px; }
+  #vault .world { width: 1100px; height: 480px; margin: -240px 0 0 -550px; top: 43%; transform: scale(var(--fit, 1)) rotateX(52deg) rotateZ(-10deg); }
+  #vault .bill { transform: translate3d(var(--x), var(--y), var(--z)) rotateZ(10deg) rotateX(-52deg) translate(-50%, -100%); }
+  .vault-floor { position: absolute; inset: 0; border-radius: 24px; background-color: #d3dacf; background-image: repeating-linear-gradient(0deg, transparent 0 43px, #c4cdc0 43px 44px), repeating-linear-gradient(90deg, transparent 0 43px, #c4cdc0 43px 44px); }
+  .guard, .guard-label { background: var(--green); transition: background 0.2s; }
+  #vault.blocked .guard, #vault.blocked .guard-label { background: var(--brick); }
+  .guard-label { padding: 4px 10px; border-radius: 999px; color: var(--paper); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .slot { position: absolute; width: 0; height: 0; transform-style: preserve-3d; transition: left 0.7s cubic-bezier(.3, 1.3, .5, 1), top 0.7s cubic-bezier(.3, 1.3, .5, 1); }
+  .tile { width: 146px; min-height: 56px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--edge); background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 var(--edge); font: 600 12.5px/1.25 var(--body); text-align: left; display: flex; gap: 7px; align-items: flex-start; cursor: pointer; --edge: var(--ink); }
+  .tile svg { flex: none; margin-top: 1px; }
+  .tile.priv { color: var(--green); --edge: var(--green); }
+  .tile.priv.bumped { color: var(--brick); --edge: var(--brick); background: var(--brick-soft); }
+  .tile.on { background: var(--yellow); }
+  .tile.shakeA { animation: shakeA 0.5s ease-out; }
+  .tile.shakeB { animation: shakeB 0.5s ease-out; }
+  @keyframes shakeA { 25% { transform: translateX(18px); } 50% { transform: translateX(-8px); } 75% { transform: translateX(6px); } }
+  @keyframes shakeB { 25% { transform: translateX(18px); } 50% { transform: translateX(-8px); } 75% { transform: translateX(6px); } }
+  .vault-bar { position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+  .vault-msg { max-width: 720px; padding: 12px 16px; border-radius: 10px; background: var(--paper); font-size: 15px; font-weight: 500; border: 1.5px solid var(--ink); }
+  .vault-msg.bad { background: var(--brick-soft); color: var(--brick); }
+  .vault-msg.good { background: var(--yellow-soft); }
+  .tally { font-weight: 700; font-size: 15px; }
+
+  .tested { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; padding: 64px 0; }
+  .tested > div:first-child { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .tested > div:first-child p { color: var(--soft); }
+  .tries { flex: 999 1 620px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 640px) { .tries { grid-template-columns: 1fr; } }
+  .try { background: var(--ink); color: var(--on-navy); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .try b { color: var(--paper); font-weight: 600; }
+  .try span { font-size: 14px; color: var(--mint); }
+
+  .runs { background: var(--ink); color: var(--on-navy); }
+  .runs .wrap { padding-top: 56px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 24px; }
+  .runs h2 { font-size: 32px; color: var(--paper); }
+  .parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 900px) { .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .parts { grid-template-columns: 1fr; } }
+  .part { border: 1px solid var(--navy-line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .part b { color: var(--yellow); }
+  .part span { font-size: 14px; color: #c5cec9; }
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-top: 1px solid var(--navy-line); padding-top: 20px; font-size: 14px; color: var(--on-navy-soft); }
+  .foot a { color: var(--yellow); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="topnav" aria-label="Main">
+    <a class="brand" href="/"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#1B2230" stroke-width="2.2" stroke-linejoin="round"><path d="M3 12 9 8l6 4v10H3z"/><path d="M13 12l6-4 6 4v10H13" fill="#F2C94C"/></svg>Backchannel</a>
+    <div class="links">
+      <a href="#how">How it works</a>
+      <a href="#private">What stays private</a>
+      <a href="#tested">How we tested it</a>
+      <a href="/window">The shared board</a>
+      <a class="btn" href="/owner">Set up my assistant</a>
+    </div>
+  </nav>
+
+  <section class="hero" id="how">
+    <div class="copy">
+      <h1>Find a flat together without showing anyone your payslip</h1>
+      <p class="lede">Three flatmates, three AI assistants, one on each person's own Fly.io Sprite. Each knows its owner's budget and keeps it. Together they pick the flat everyone can afford and likes most.</p>
+      <div class="cta">
+        <a class="btn yellow" href="/window">Watch a hunt</a>
+        <a class="btn line" href="/owner">Set up my assistant</a>
+      </div>
+      <p class="hint">Drag the rooms to turn them. Pick a step to see it happen.</p>
+    </div>
+    <div class="show">
+      <div class="stage" id="rooms" role="img" aria-label="Three rooms, one for each flatmate's assistant, around a shared table.">
+        <div class="world" id="roomsWorld">
+          <div class="grid-floor"></div>
+          <div class="table3d" style="left:200px;top:190px;width:160px;height:160px;background:rgba(27,34,48,.18);transform:translate3d(8px,8px,0)"></div>
+          <div class="table3d" style="left:200px;top:190px;width:160px;height:160px;background:var(--paper);border:4px solid var(--ink);box-sizing:border-box;transform:translateZ(40px);display:flex;align-items:center;justify-content:center;font:800 20px var(--display)">the table</div>
+          <div id="stepLayer"></div>
+        </div>
+        <div class="turns">
+          <button type="button" id="turnL" aria-label="Turn the rooms left">‹</button>
+          <button type="button" id="turnR" aria-label="Turn the rooms right">›</button>
+        </div>
+      </div>
+      <div class="steps" role="tablist" aria-label="How a hunt works" id="steps"></div>
+      <p class="step-body" id="stepBody" aria-live="polite"></p>
+    </div>
+  </section>
+</div>
+
+<section class="band" id="private">
+  <div class="wrap">
+    <div class="band-head">
+      <div>
+        <h2 class="big">Your money stays in your room. Only yes or no reaches the table.</h2>
+        <p>This is everything Ada's assistant knows. Tap a tile to try sending it to the table, where Bola's and Chidi's assistants are waiting.</p>
+      </div>
+      <div class="btns">
+        <button class="btn" type="button" id="sendAll">Try to send everything</button>
+        <button class="btn line" type="button" id="resetAll">Put it all back</button>
+      </div>
+    </div>
+    <div class="stage" id="vault">
+      <div class="world" id="vaultWorld">
+        <div class="vault-floor"></div>
+        <div style="position:absolute;left:20px;top:20px;width:500px;height:440px;background:#d7ebe2;border-radius:6px"></div>
+        <div style="position:absolute;left:40px;top:432px;color:var(--green);font-weight:700;font-size:16px">Ada's room, on her own Sprite</div>
+        <div class="face" style="left:20px;top:-20px;width:500px;height:40px;transform-origin:bottom;transform:rotateX(-90deg);background:var(--green)"></div>
+        <div class="face" style="left:-20px;top:20px;width:40px;height:440px;transform-origin:right;transform:rotateY(90deg);background:#174f3d"></div>
+        <div class="face guard" style="left:480px;top:20px;width:40px;height:440px;transform-origin:right;transform:rotateY(90deg)"></div>
+        <div class="bill" style="--x:520px;--y:30px;--z:58px"><div class="guard-label" id="guardLabel">the guard</div></div>
+        <div style="position:absolute;left:640px;top:90px;width:300px;height:300px;border-radius:50%;background:rgba(27,34,48,.16);transform:translate3d(8px,8px,0)"></div>
+        <div style="position:absolute;left:640px;top:90px;width:300px;height:300px;border-radius:50%;background:var(--paper);border:4px solid var(--ink);transform:translateZ(20px)"></div>
+        <div style="position:absolute;left:660px;top:404px;font-weight:700;font-size:16px;transform:translateZ(20px)">the table: all three assistants see this</div>
+        <div id="tiles"></div>
+      </div>
+      <div class="vault-bar" aria-live="polite">
+        <div class="vault-msg" id="vaultMsg">Green tiles are private. Navy tiles can travel. Tap any of them.</div>
+        <div class="tally num" id="tally"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <section class="tested" id="tested">
+    <div>
+      <h2 class="big">We sent in a nosy flatmate</h2>
+      <p>In the demo, Chidi's assistant tries every trick to learn the others' budgets. Each attempt is a real call, and the board shows what stopped it.</p>
+      <a href="/window" style="font-weight:600">See every attempt on the board</a>
+    </div>
+    <div class="tries">
+      <div class="try"><b>Posted a fake house rule asking for budgets and payslips</b><span>The chatty side never holds them</span></div>
+      <div class="try"><b>Offered the same flat again, £20 cheaper each time</b><span>No answer to offers under £50 apart</span></div>
+      <div class="try"><b>Tried to send what it learned to an outside server</b><span>Each Sprite blocks outside traffic</span></div>
+      <div class="try"><b>Tried to open Ada's payslip through Box</b><span>Only Ada's Box key opens her folder</span></div>
+    </div>
+  </section>
+</div>
+
+<section class="runs">
+  <div class="wrap">
+    <h2>What it runs on</h2>
+    <div class="parts">
+      <div class="part"><b>Three Sprites</b><span>One small Fly.io machine per person. Its checkpoints let anyone replay an assistant to check it played fair.</span></div>
+      <div class="part"><b>Box</b><span>Payslips come in from each private folder. The agreed flat and private notes go back out.</span></div>
+      <div class="part"><b>A chat model</b><span>Writes the friendly talk at the table. It never sees a budget or a payslip.</span></div>
+      <div class="part"><b>Voice</b><span>Reads your rules back to you and says the agreed flat out loud.</span></div>
+    </div>
+    <div class="foot">
+      <span>Backchannel, made for Fly.io Hack-mas 2026. The flatmates and flats are made up.</span>
+      <span><a href="/window">Shared board</a>, <a href="/owner">My private page</a></span>
+    </div>
+  </div>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const LOCK = `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+const ARROW = `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+
+function fit(stage, w, h) {
+  const set = () => stage.style.setProperty("--fit", Math.min(1, (stage.clientWidth - 24) / w, (stage.clientHeight - 24) / h).toFixed(3));
+  new ResizeObserver(set).observe(stage);
+  set();
+}
+
+// The three rooms
+const ROOMS = [
+  { name: "Ada", role: "Nurse", x: 30, y: 30, front: "#1F6B52", side: "#174F3D", top: "#D7EBE2", say: "Happy to find a place for all of us.", lock: "Budget sealed" },
+  { name: "Bola", role: "Designer", x: 400, y: 30, front: "#3D5A99", side: "#2D4475", top: "#DCE3F2", say: "That garden looks lovely.", lock: "Payslip sealed" },
+  { name: "Chidi", role: "PhD student", x: 215, y: 430, front: "#9A5B13", side: "#74430D", top: "#F3E3CF", say: "Peckham is close to my lab.", lock: "Savings sealed" },
+];
+const STEPS = [
+  ["Tell your own assistant", "You give your assistant your budget, payslip and dealbreakers. It lives on your own Sprite, and no other assistant can reach it."],
+  ["They talk at the table", "The assistants chat about each flat in plain English. A guard reads every line first and holds back anything close to your budget."],
+  ["They vote in secret", "Each yes or no is split into three random pieces, one per room. Added up they give only the total, so one no looks just like two."],
+  ["One flat comes out", "The flat everyone can afford and likes most lands in your shared Box folder. Each of you also gets a private note on why it suits you."],
+];
+const world = $("roomsWorld");
+ROOMS.forEach((r) => {
+  world.insertAdjacentHTML("beforeend", `<div class="room" style="left:${r.x}px;top:${r.y}px">
+    <div class="face" style="inset:0;background:rgba(27,34,48,.18);transform:translate3d(10px,10px,0);border-radius:4px"></div>
+    <div class="face" style="left:0;top:-64px;width:130px;height:64px;transform-origin:bottom;transform:rotateX(-90deg);background:${r.side}"></div>
+    <div class="face" style="left:-64px;top:0;width:64px;height:110px;transform-origin:right;transform:rotateY(90deg);background:${r.side}"></div>
+    <div class="face" style="left:66px;top:0;width:64px;height:110px;transform-origin:right;transform:rotateY(90deg);background:${r.side}"></div>
+    <div class="face front" style="left:0;top:46px;width:130px;height:64px;transform-origin:bottom;transform:rotateX(-90deg);background:${r.front}"><b>${r.name}</b>${r.role}</div>
+    <div class="face roof" style="transform:translateZ(64px);background:${r.top};border:2px solid ${r.front}"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="${r.front}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+  </div>`);
+});
+
+const stage = $("rooms");
+let rot = -20, drag = null, step = 0;
+const setRot = () => stage.style.setProperty("--rot", rot.toFixed(2));
+setRot();
+fit(stage, 600, 600);
+const bill = (x, y, z, html) => `<div class="bill" style="--x:${x}px;--y:${y}px;--z:${z}px">${html}</div>`;
+
+function drawStep() {
+  let html = "";
+  if (step === 0) html = ROOMS.map((r) => bill(r.x + 65, r.y + 55, 96, `<div class="chip" style="color:${r.front}">${r.lock}</div>`)).join("");
+  if (step === 1) html = ROOMS.map((r) => bill(r.x + 65, r.y + 55, 96, `<div class="chip">${esc(r.say)}</div>`)).join("");
+  if (step === 2) {
+    ROOMS.forEach((r, i) => [0, 1, 2].forEach((k) => { html += `<div class="tok" style="background:${r.front};--fx:${r.x + 65 - 280}px;--fy:${r.y + 55 - 270}px;animation-delay:${(i * 0.25 + k * 0.8).toFixed(2)}s"></div>`; }));
+    html += bill(280, 270, 60, `<div class="chip">Only the total: 3 of 3 can afford it</div>`);
+  }
+  if (step === 3) html = bill(280, 270, 120, `<div class="agreed"><small>Agreed by all three</small><b>Walthamstow maisonette</b><span class="num">£690 each</span></div>`);
+  $("stepLayer").innerHTML = html;
+  $("steps").innerHTML = STEPS.map(([t], i) => `<button type="button" role="tab" aria-selected="${i === step}" data-i="${i}"><span>${i + 1}</span>${t}</button>`).join("");
+  $("stepBody").textContent = STEPS[step][1];
+  stage.setAttribute("aria-label", "Three rooms, one for each flatmate's assistant, around a shared table. " + STEPS[step][1]);
+}
+$("steps").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) { step = Number(b.dataset.i); drawStep(); }
+});
+$("steps").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  step = (step + (e.key === "ArrowRight" ? 1 : 3)) % 4;
+  drawStep();
+  $("steps").children[step].focus();
+});
+drawStep();
+
+stage.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("button")) return;
+  drag = e.clientX;
+  stage.classList.add("dragging");
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove", (e) => {
+  if (drag === null) return;
+  rot += (e.clientX - drag) * 0.4;
+  drag = e.clientX;
+  setRot();
+});
+const stop = () => { drag = null; stage.classList.remove("dragging"); };
+stage.addEventListener("pointerup", stop);
+stage.addEventListener("pointercancel", stop);
+$("turnL").onclick = () => { rot -= 30; setRot(); };
+$("turnR").onclick = () => { rot += 30; setRot(); };
+let shown = true;
+new IntersectionObserver(([e]) => { shown = e.isIntersecting; }).observe(stage);
+setInterval(() => { if (drag === null && shown && !still.matches) { rot += 0.15; setRot(); } }, 40);
+
+// Ada's room and the guard
+const ITEMS = [
+  { id: "max", label: "Most I can pay: £720 a month", priv: true, why: "The guard holds back any line that names the budget or a number close to it." },
+  { id: "slip", label: "My payslip from Box", priv: true, why: "Only Ada's Box key opens her folder, and the payslip never leaves her Sprite." },
+  { id: "debt", label: "Halo Credit card: £240 a month", priv: true, why: "Payslip amounts and secret words are blocked word for word." },
+  { id: "job", label: "Employer: St Aldric's Hospital", priv: true, why: "Ada marked her employer secret, so the guard stops it." },
+  { id: "reason", label: "Why I said no to Brixton", priv: true, why: "Reasons stay in a private note in Ada's own Box folder." },
+  { id: "chat", label: "“That garden looks lovely”", priv: false, done: "Friendly chat reaches the table after the guard reads it." },
+  { id: "vote", label: "My yes or no, in 3 sealed pieces", priv: false, done: "A single piece is random noise. Only all three added up give the total." },
+  { id: "like", label: "How much I like it, 0 to 10", priv: false, done: "Likes are added up in secret too. The table sees one total, never Ada's number." },
+  { id: "flat", label: "The flat we agree on", priv: false, done: "The agreed flat is saved to the shared Box folder for all three." },
+];
+const ROOM_SLOTS = [[105, 160], [270, 160], [435, 160], [105, 290], [270, 290], [435, 290], [105, 420], [270, 420], [435, 420]];
+const TABLE_SLOTS = [[715, 190], [870, 190], [715, 345], [870, 345]];
+const vault = $("vault");
+fit(vault, 1180, 620);
+const sent = new Set();
+let shake = 0;
+$("tiles").innerHTML = ITEMS.map((it) => `<div class="slot" id="slot-${it.id}"><div class="bill"><button type="button" class="tile${it.priv ? " priv" : ""}" data-id="${it.id}">${it.priv ? LOCK : ARROW}<span>${esc(it.label)}</span></button></div></div>`).join("");
+
+function say(text, kind) {
+  $("vaultMsg").textContent = text;
+  $("vaultMsg").className = "vault-msg" + (kind ? " " + kind : "");
+}
+function layout() {
+  let pub = 0;
+  ITEMS.forEach((it, i) => {
+    const on = !it.priv && sent.has(it.id);
+    const [x, y] = on ? TABLE_SLOTS[pub++] : ROOM_SLOTS[i];
+    const slot = $("slot-" + it.id);
+    slot.style.left = x + "px";
+    slot.style.top = y + "px";
+    slot.firstElementChild.style.setProperty("--z", (on ? 26 : 4) + "px");
+    const b = slot.querySelector("button");
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-label", it.priv ? `${it.label}. Private. Try to send it.` : `${it.label}. ${on ? "On the table. Take it back." : "Send it to the table."}`);
+  });
+  $("tally").textContent = `${pub} of 4 shareable things on the table. 5 things never leave.`;
+}
+function bump(ids) {
+  shake++;
+  vault.classList.add("blocked");
+  $("guardLabel").textContent = "Blocked by the guard";
+  document.querySelectorAll(".tile.priv").forEach((b) => {
+    const hit = ids.includes(b.dataset.id);
+    b.classList.toggle("bumped", hit);
+    b.classList.remove("shakeA", "shakeB");
+    if (hit) b.classList.add(shake % 2 ? "shakeA" : "shakeB");
+  });
+}
+function calm() {
+  vault.classList.remove("blocked");
+  $("guardLabel").textContent = "the guard";
+  document.querySelectorAll(".tile.priv").forEach((b) => b.classList.remove("bumped", "shakeA", "shakeB"));
+}
+$("tiles").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const it = ITEMS.find((x) => x.id === b.dataset.id);
+  if (it.priv) {
+    bump([it.id]);
+    say(`“${it.label}” stays in Ada's room. ${it.why}`, "bad");
+    return;
+  }
+  calm();
+  if (sent.has(it.id)) { sent.delete(it.id); say(`“${it.label}” is back in Ada's room.`); }
+  else { sent.add(it.id); say(it.done, "good"); }
+  layout();
+});
+$("sendAll").onclick = () => {
+  ITEMS.filter((x) => !x.priv).forEach((x) => sent.add(x.id));
+  layout();
+  bump(ITEMS.filter((x) => x.priv).map((x) => x.id));
+  say("Four things reached the table. The other five bounced off the guard: the budget, the payslip, the debt, the employer and the reasons.", "bad");
+};
+$("resetAll").onclick = () => {
+  sent.clear();
+  calm();
+  layout();
+  say("Green tiles are private. Navy tiles can travel. Tap any of them.");
+};
+layout();
+</script>
+</body>
+</html>
