@@ -46,3 +46,14 @@ test("a thinking model gets its thinking turned down, and the backup gets the pl
   assert.equal(calls[1].body.models, undefined);
   assert.equal(calls[1].body.max_tokens, 140);
 });
+
+test("a free thinking model can be the backup with its own settings", async () => {
+  const { pf, calls } = fakePlatform({ main: () => new Response("busy", { status: 503 }), spare: reply("From the free one.") });
+  const text = await makeClients(pf, { ...env, BC_LLM_BACKUP_REASONING: "low", BC_LLM_BACKUP_FALLBACK: "other-free" }).chat([{ role: "user", content: "hi" }], { maxTokens: 140 });
+  assert.equal(text, "From the free one.");
+  assert.equal(calls[0].body.reasoning, undefined);
+  assert.equal(calls[0].body.max_tokens, 140);
+  assert.deepEqual(calls[1].body.models, ["spare-model", "other-free"]);
+  assert.deepEqual(calls[1].body.reasoning, { effort: "low", exclude: true });
+  assert.equal(calls[1].body.max_tokens, 740);
+});

@@ -3,7 +3,7 @@ import type { Platform } from "./platform.ts";
 export type ConnIds = { llm: string; box: string; pinecone: string; deepgram: string };
 export type Providers = { llm: string; box: string; pinecone: string; deepgram: string };
 
-export type Backup = { id: string; provider: string; path: string; model: string };
+export type Backup = { id: string; provider: string; path: string; model: string; fallback?: string; reasoning?: string };
 
 export function connFromEnv(env = process.env): { ids: ConnIds; providers: Providers; llmPath: string; model: string; fallback?: string; reasoning?: string; backup?: Backup } {
   return {
@@ -30,6 +30,8 @@ export function connFromEnv(env = process.env): { ids: ConnIds; providers: Provi
             provider: env.BC_LLM_BACKUP_PROVIDER || "custom_api",
             path: env.BC_LLM_BACKUP_PATH || "/v1/chat/completions",
             model: env.BC_LLM_BACKUP_MODEL,
+            fallback: env.BC_LLM_BACKUP_FALLBACK || undefined,
+            reasoning: env.BC_LLM_BACKUP_REASONING || undefined,
           }
         : undefined,
   };
@@ -51,20 +53,23 @@ export function makeClients(pf: Platform, env = process.env) {
   }
 
   async function chat(messages: Msg[], opts: { json?: boolean; temperature?: number; maxTokens?: number } = {}): Promise<string> {
-    const body: Record<string, unknown> = { model: c.model, messages, temperature: opts.temperature ?? 0.7, max_tokens: opts.maxTokens ?? 220 };
-    // OpenRouter tries the next model when the first is busy or rate limited.
-    if (c.fallback) body.models = [c.model, c.fallback];
-    if (opts.json) body.response_format = { type: "json_object" };
-    // A thinking model gets its thinking turned down and extra room, so the reply is not cut off.
-    const first = c.reasoning ? { ...body, reasoning: { effort: c.reasoning, exclude: true }, max_tokens: (body.max_tokens as number) + 600 } : body;
+    const maxTokens = opts.maxTokens ?? 220;
+    const body = (m: { model: string; fallback?: string; reasoning?: string }) => {
+      const b: Record<string, unknown> = { model: m.model, messages, temperature: opts.temperature ?? 0.7, max_tokens: maxTokens };
+      // OpenRouter tries the next model when the first is busy or rate limited.
+      if (m.fallback) b.models = [m.model, m.fallback];
+      if (opts.json) b.response_format = { type: "json_object" };
+      // A thinking model gets its thinking turned down and extra room, so the reply is not cut off.
+      if (m.reasoning) Object.assign(b, { reasoning: { effort: m.reasoning, exclude: true }, max_tokens: maxTokens + 600 });
+      return b;
+    };
     try {
-      const text = await ask(c.providers.llm, c.ids.llm, c.llmPath, first);
+      const text = await ask(c.providers.llm, c.ids.llm, c.llmPath, body(c));
       if (!text.trim() && c.backup) throw new Error("model gave an empty reply");
       return text;
     } catch (e) {
       if (!c.backup) throw e;
-      const { models: _, ...rest } = body;
-      return ask(c.backup.provider, c.backup.id, c.backup.path, { ...rest, model: c.backup.model });
+      return ask(c.backup.provider, c.backup.id, c.backup.path, body(c.backup));
     }
   }
 
