@@ -116,6 +116,7 @@ export async function startFabric(opts: FabricOptions) {
       BC_PORT: String(l.port),
       BC_PEER_PORT: String(l.peerPort),
       BC_DATA: l.data,
+      BC_SITES: [...live.values()].map((x) => `${x.spec.name}=http://127.0.0.1:${x.port}`).join(","),
     };
     l.proc = spawn(process.execPath, [agentEntry], { env, stdio: ["pipe", opts.quiet ? "ignore" : "inherit", opts.quiet ? "ignore" : "inherit"] });
     for (let i = 0; i < 100; i++) {

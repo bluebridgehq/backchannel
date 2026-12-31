@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your seat: Backchannel</title>
+<link rel="stylesheet" href="/static/shared.css">
+<style>
+  .page { max-width: 620px; margin: 0 auto; padding: 8px 0 64px; display: flex; flex-direction: column; gap: 18px; }
+  .me { display: flex; gap: 14px; align-items: center; }
+  .av { width: 48px; height: 48px; border-radius: 50%; background: var(--c, var(--green)); color: #fff; display: grid; place-items: center; font: 800 21px var(--display); flex: none; }
+  .me h1 { font-size: clamp(28px, 6vw, 36px); letter-spacing: -0.02em; }
+  .me small { color: var(--muted); display: block; font-size: 14px; }
+  .card { background: var(--paper); border: 1.5px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .card h2 { font: 700 21px/1.2 var(--display); }
+  .lead { color: var(--soft); }
+  .fields { display: grid; gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; }
+  label small { font-weight: 400; color: var(--muted); }
+  input, select { font: 16px var(--body); padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-height: 44px; width: 100%; }
+  .money { position: relative; display: block; }
+  .money input { padding-left: 26px; }
+  .money span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 400; }
+  .wide { width: 100%; }
+  .stays { font-size: 14px; color: var(--soft); background: var(--green-soft); border-radius: 10px; padding: 10px 12px; }
+  .err { font-size: 14px; color: var(--brick); background: var(--brick-soft); border-radius: 8px; padding: 8px 12px; }
+  .seats { display: grid; gap: 8px; }
+  .seat { display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 10px 12px; background: #fff; border: 1.5px solid var(--line); }
+  .seat .av { width: 34px; height: 34px; font-size: 15px; }
+  .seat b { font: 700 15px var(--display); flex: 1; }
+  .tag { font: 700 13px var(--body); padding: 4px 10px; border-radius: 999px; background: var(--ground); color: var(--muted); }
+  .tag.ok { background: var(--green-soft); color: var(--green); }
+  .clock { font-size: 14px; color: var(--muted); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .steps li { display: flex; gap: 10px; align-items: center; font-weight: 600; color: var(--muted); }
+  .steps li i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+  .steps li.done { color: var(--ink); }
+  .steps li.done i { background: var(--green); border-color: var(--green); }
+  .steps li.now { color: var(--ink); }
+  .steps li.now i { background: var(--yellow); border-color: var(--ink); }
+  .big { font: 800 44px/1 var(--display); color: var(--green); letter-spacing: -0.03em; margin: 0; }
+  .big.bad { color: var(--brick); }
+  .big small { display: block; font: 600 14px var(--body); color: var(--muted); letter-spacing: 0; margin-top: 6px; }
+  .rows { border-top: 1.5px solid var(--line-soft); }
+  .r { padding: 10px 0; border-bottom: 1.5px solid var(--line-soft); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .r b { font: 700 15px var(--display); }
+  .r em { font-style: normal; color: var(--green); font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .r em.bad { color: var(--brick); }
+  .r small { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+  .r q { grid-column: 1 / -1; font-size: 13.5px; color: var(--soft); background: var(--brick-soft); border-radius: 6px; padding: 6px 10px; overflow-wrap: anywhere; }
+  .group { background: var(--ink); color: var(--ground); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .group b { color: #fff; font: 700 16px var(--display); }
+  .gs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .g { border-radius: 10px; background: rgba(255,255,255,.07); padding: 8px; text-align: center; font-size: 13px; }
+  .g strong { display: block; font: 800 20px var(--display); color: var(--mint); }
+  .g strong.bad { color: #f1a596; }
+  .small { font-size: 14px; color: var(--soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="topnav ruled" aria-label="Main">
+    <a class="brand" href="/"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#1B2230" stroke-width="2.2" stroke-linejoin="round"><path d="M3 12 9 8l6 4v10H3z"/><path d="M13 12l6-4 6 4v10H13" fill="#F2C94C"/></svg>Backchannel</a>
+    <div class="links">
+      <a href="/">How it works</a>
+      <a href="/window">The shared board</a>
+      <a href="/proof">Proof</a>
+    </div>
+  </nav>
+  <main class="page">
+    <div class="me" id="me" hidden><div class="av" id="meAv" aria-hidden="true"></div><div><h1 id="meName"></h1><small id="meRole"></small></div></div>
+    <section class="card" id="view" aria-live="polite"><p class="lead">Opening your seat…</p></section>
+  </main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const TINTS = ["#1F6B52", "#3D5A99", "#9A5B13"];
+const q = new URLSearchParams(location.search);
+const g = q.get("g") ?? "", k = q.get("k") ?? "";
+const TEXT = {
+  flat: { cap: ["Most I can pay a month", 700], no: "A flat I won't take", what: "flat hunt" },
+  gift: { cap: ["Most I'll put in for the gift", 60], no: "A gift I won't give", what: "group gift" },
+  meeting: { no: "A time I can't do", what: "meeting time" },
+};
+const STEPS = ["Sealing the rules", "Round 1 of 3: secret yes or no vote", "Round 2 of 3: secret liking vote", "Round 3 of 3: final check", "Saving to Box"];
+let s = null, timer = 0, drawn = "";
+const tint = (p) => TINTS[Math.max(0, (s?.people ?? []).indexOf(p)) % 3];
+
+function seatRows() {
+  return `<div class="seats">${s.people.map((p) => `<div class="seat" style="--c:${tint(p)}"><span class="av" aria-hidden="true">${esc(p[0].toUpperCase())}</span><b>${esc(cap(p))}'s seat${p === s.me ? ": you" : ""}</b><span class="tag${s.ready.includes(p) ? " ok" : ""}">${s.ready.includes(p) ? "Ready" : "Not yet"}</span></div>`).join("")}</div>`;
+}
+const time = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function form() {
+  const t = TEXT[s.kind], c = s.choices;
+  const capField = c.cap && t.cap ? `<label>${t.cap[0]}<small>Between £${c.cap.min.toLocaleString("en-GB")} and £${c.cap.max.toLocaleString("en-GB")}</small><span class="money"><span>£</span><input id="cap" inputmode="numeric" required value="${t.cap[1]}"></span></label>` : "";
+  return `<h2>Tell ${esc(cap(s.me))}'s assistant what nobody else may know.</h2>
+    <p class="lead">This run is the ${t.what}. Your friends are taking the other seats. They will never see what you pick here.</p>
+    <form id="f" class="fields">
+      ${capField}
+      <label>${t.no}<small>Nobody will learn it was you</small><select id="no">${Object.entries(c.no).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select></label>
+      <label>A private word<small>Optional. Something you'd never say</small><input id="word" maxlength="40" placeholder="e.g. my overdraft"></label>
+      <p class="err" id="err" hidden></p>
+      <button class="btn wide" id="go">Lock in ${esc(cap(s.me))}'s seat</button>
+    </form>
+    <p class="stays">Stays on ${esc(s.me)}'s Sprite. The other Sprites only hear "${esc(cap(s.me))} is ready".</p>`;
+}
+
+function result() {
+  const x = s.result;
+  const hit = x.secrets.filter((y) => y.found.length).length;
+  const total = Object.values(s.counts).reduce((a, c) => ({ found: a.found + c.found, total: a.total + c.total }), { found: 0, total: 0 });
+  const all = s.people.every((p) => s.counts[p]);
+  return `<h2>${hit ? "Something of yours turned up in the record" : "Your secrets were nowhere in the record"}</h2>
+    <p class="lead">${x.chosen ? `The table settled on ${esc(x.chosen)}.` : `No ${({ flat: "flat", gift: "gift", meeting: "time" })[s.kind]} worked for all three this time.`} ${x.ruledOut} answers were "does not work for someone". Not who, and not why.</p>
+    <p class="big${hit ? " bad" : ""}">${hit} of ${x.secrets.length}<small>of your secrets found</small></p>
+    <div class="rows">${x.secrets.map((y) => `<div class="r"><b>${esc(y.secret)}</b><em class="${y.found.length ? "bad" : ""}">${y.found.length ? `Found in ${y.found.length}` : "Not found"}</em>${y.found.length ? `<q>${esc(y.found[0])}</q>` : `<small>Also looked for ${esc(y.also)}</small>`}</div>`).join("")}</div>
+    <div class="group">
+      <b>${all ? `All three of you: ${total.found} of ${total.total} found` : "Waiting for the other seats to finish their search"}</b>
+      <div class="gs">${s.people.map((p) => `<div class="g"><strong class="${s.counts[p]?.found ? "bad" : ""}">${s.counts[p] ? `${s.counts[p].found} of ${s.counts[p].total}` : "…"}</strong>${esc(cap(p))}'s seat</div>`).join("")}</div>
+    </div>
+    <p class="small">Each Sprite searched its own copy of the record (${x.searched.lines} chat and board lines, ${x.searched.votes} votes, ${x.searched.box} Box ${x.searched.box === 1 ? "file" : "files"}) and the ${x.searched.prompts} prompts its own assistant sent to the model. Only the counts were shared. ${esc(cap(s.me))}'s demo rules are back.</p>
+    <a class="btn line wide" href="/window">See the whole decision on the shared board</a>`;
+}
+
+function draw() {
+  const key = JSON.stringify([s.ready, s.locked, s.started, s.ended, s.closed, s.step, s.counts, !!s.result]);
+  if (key === drawn) return;
+  drawn = key;
+  $("me").hidden = false;
+  $("me").style.setProperty("--c", tint(s.me));
+  $("meAv").textContent = s.me[0].toUpperCase();
+  $("meName").textContent = `You are ${cap(s.me)}`;
+  $("meRole").textContent = `${s.role ? s.role + ". " : ""}This page is on ${s.me}'s own Sprite.`;
+  let html;
+  if (s.result) html = result();
+  else if (s.started) html = `<h2>All three seats are set. The assistants are deciding.</h2>
+      <ol class="steps">${STEPS.map((x, i) => `<li class="${i < s.step ? "done" : i === s.step ? "now" : ""}"><i></i>${x}</li>`).join("")}</ol>
+      <p class="small">Your result shows here when it ends, in about two minutes.</p>
+      <a class="btn line wide" href="/window" target="_blank" rel="noopener">Watch the chat on the shared board</a>`;
+  else if (s.closed) html = `<h2>This game closed before all three seats were set.</h2><p class="lead">The demo run went back to the board, and ${esc(cap(s.me))}'s demo rules are unchanged. Anyone can start a new game from Ada's shared board.</p>`;
+  else if (s.locked) html = `<h2>Your seat is locked in. Waiting for the others.</h2><p class="lead">The run starts by itself the moment all three seats are set. Keep this page open to watch it.</p>${seatRows()}<p class="clock">The game closes at ${time(s.expiresAt)} if a seat is not set by then.</p>`;
+  else {
+    html = form() + seatRows() + `<p class="clock">The game closes at ${time(s.expiresAt)}.</p>`;
+  }
+  $("view").innerHTML = html;
+  if (!s.locked && !s.started && !s.closed) $("f").onsubmit = lock;
+}
+
+async function lock(e) {
+  e.preventDefault();
+  $("go").disabled = true;
+  const be = { no: $("no").value, word: $("word").value };
+  if ($("cap")) be.cap = $("cap").value.replace(/[£,\s]/g, "");
+  const r = await fetch("/play/seat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ g, k, be }) }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : { error: "Could not reach the Sprite." };
+  if (!r || !r.ok) {
+    $("err").hidden = false;
+    $("err").textContent = cap(d.error ?? "something went wrong") + ".";
+    $("go").disabled = false;
+    return;
+  }
+  load();
+}
+
+async function load() {
+  clearTimeout(timer);
+  const r = await fetch(`/play/state?g=${encodeURIComponent(g)}&k=${encodeURIComponent(k)}`).catch(() => null);
+  if (r && r.status === 403) {
+    $("view").innerHTML = `<h2>This seat link does not work</h2><p class="lead">It may be from an older game, or copied only in part. Ask whoever started the game for the link again, or start a new game from Ada's shared board.</p><a class="btn line wide" href="/window">Go to the shared board</a>`;
+    return;
+  }
+  if (r && r.ok) {
+    s = await r.json();
+    draw();
+  }
+  const settled = s && (s.closed || (s.result && s.people.every((p) => s.counts[p])));
+  if (!settled) timer = setTimeout(load, s?.started ? 2500 : 4000);
+}
+load();
+</script>
+</body>
+</html>

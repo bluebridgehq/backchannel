@@ -14,6 +14,7 @@ import type { Constraints, Event } from "../shared/types.ts";
 import { author, checker, parsePubs, unwrap } from "../shared/peersig.ts";
 import { demoRuns, hourlyCap } from "./demorun.ts";
 import { beAda, CHOICES, readSecrets } from "./beada.ts";
+import { playGame } from "./play.ts";
 
 const env = process.env;
 const name = env.BC_NAME ?? "ada";
@@ -27,7 +28,7 @@ const clients = makeClients(pf, env);
 const prompts: string[] = [];
 const rawChat = clients.chat;
 clients.chat = ((msgs, opts) => {
-  if (agent.isRunning()) prompts.push(msgs.map((m) => `${m.role}: ${m.content}`).join("\n"));
+  if (agent.isRunning() || be.pending()) prompts.push(msgs.map((m) => `${m.role}: ${m.content}`).join("\n"));
   return rawChat(msgs, opts);
 }) as typeof clients.chat;
 const agent = createAgent({ name, people, pf, vault, store, clients, env });
@@ -38,9 +39,32 @@ const goalFor = (k: Kind) => (k === "flat" && env.BC_GOAL) || useCase(k).goal;
 const kindOf = (x: unknown): Kind => (isKind(x) ? x : "flat");
 // Only the first person's Sprite offers the public demo button, so there is one shared limit.
 const demo = name === people[0] && env.BC_DEMO !== "off" ? demoRuns(data) : null;
-// Puts Ada's demo rules back if the Sprite stopped during a "Be Ada" run.
-const be = demo ? beAda(data, vault) : null;
-be?.restore();
+// A visitor's secrets for one run ("Be Ada", or a seat in a game with friends). Put back at boot in case the Sprite stopped mid run.
+const be = beAda(data, vault);
+be.restore();
+agent.subscribe((e) => {
+  if (e.kind === "session") prompts.length = 0;
+});
+const play = playGame({
+  name,
+  people,
+  dir: data,
+  be,
+  demo,
+  call: agent.call,
+  events: () => store.events(),
+  isRunning: () => agent.isRunning(),
+  run: (k) => agent.runSession(goalFor(k), k, undefined, "Started by three friends. Each one set their own seat's secrets on their own Sprite.").then((r) => r.listing),
+  boxText: (k, l) => agent.agreementText(goalFor(k), l, k),
+  prompts: () => [...prompts],
+});
+if (!agent.isFork()) setInterval(() => play.sweep(), 30_000).unref();
+const sites = new Map((env.BC_SITES ?? "").split(",").filter(Boolean).map((x) => x.split("=") as [string, string]));
+function siteOf(req: IncomingMessage) {
+  const host = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "");
+  const proto = String(req.headers["x-forwarded-proto"] ?? (/^(127\.|localhost)/.test(host) ? "http" : "https"));
+  return (p: string) => sites.get(p) ?? `${proto}://${host.replace(name, p)}`;
+}
 const askOk = hourlyCap(Number(env.BC_ASK_PER_HOUR) || 20);
 
 /** Starts a scheduled hunt once it is due. A Sprites automation wakes the Sprite and calls this. */
@@ -138,7 +162,7 @@ function proofData() {
 
 function fail(res: ServerResponse, e: unknown) {
   const err = e as Error & { status?: number };
-  send(res, err instanceof HttpError ? err.status : 500, { error: err.message });
+  send(res, err instanceof HttpError || typeof err.status === "number" ? err.status! : 500, { error: err.message });
 }
 
 // ---------------------------------------------------------------- peer service (granted only)
@@ -156,6 +180,18 @@ const peerServer = createServer(async (req, res) => {
     const b = (payload ? JSON.parse(payload) : {}) as Record<string, unknown>;
     const route = url.pathname.replace(/^.*\/peer\//, "");
     if (url.pathname === "/healthz") return send(res, 200, { ok: true, boot: BOOT });
+    if (play.routes.has(route)) {
+      if (req.method !== "POST") return send(res, 404, { error: "no such peer route" });
+      let who = String(b.seat ?? b.host ?? people[0]);
+      if (checkSig) {
+        try {
+          who = checkSig(sig, route, payload);
+        } catch (e) {
+          return send(res, 401, { error: `refused: ${(e as Error).message}` });
+        }
+      }
+      return send(res, 200, await play.peer(route, b, who));
+    }
     const handlers = agent.peer as unknown as Record<string, (b: unknown) => unknown>;
     if (!(route in handlers) || req.method !== "POST") return send(res, 404, { error: "no such peer route" });
     if (checkSig) {
@@ -228,11 +264,27 @@ const httpServer = createServer(async (req, res) => {
     if (p.startsWith("/static/")) return serveFile(res, p.slice(8));
     if (p === "/window/state") return send(res, 200, windowState(url.searchParams.get("session")));
     if (p === "/window/list") return send(res, 200, decisionList());
+    if (p === "/play") return serveFile(res, "play/index.html");
+    if (p === "/play/state") {
+      const st = play.state(url.searchParams.get("g") ?? "", url.searchParams.get("k") ?? "");
+      const role = (env.BC_ROLES ?? "").split(",").find((x) => x.startsWith(`${name}:`))?.slice(name.length + 1).replace(/_/g, " ") ?? "";
+      return st ? send(res, 200, { ...st, role, running: agent.isRunning() }) : send(res, 403, { error: "this seat link is not valid, or the game has been replaced by a newer one" });
+    }
+    if (p === "/play/seat" && req.method === "POST") {
+      const b = await body<{ g?: string; k?: string; be?: { cap?: unknown; no?: unknown; word?: unknown } }>(req);
+      await play.lock(String(b.g ?? ""), String(b.k ?? ""), b.be ?? {});
+      return send(res, 200, { ok: true });
+    }
+    if (p === "/window/play" && req.method === "POST") {
+      if (req.headers["x-demo"] !== "1") return send(res, 400, { error: "use the button on the board" });
+      return send(res, 201, await play.create(siteOf(req)));
+    }
     if (p === "/window/demo") {
-      if (!demo || !be) return send(res, 200, { enabled: false, running: agent.isRunning() });
+      if (!demo) return send(res, 200, { enabled: false, running: agent.isRunning() });
       if (req.method === "POST") {
         if (req.headers["x-demo"] !== "1") return send(res, 400, { error: "use the button on the board" });
         if (agent.isRunning()) return send(res, 409, { error: "a decision is already running", ...demo.status(), enabled: true, running: true });
+        if (play.busy()) return send(res, 409, { error: "a game with friends is open", ...demo.status(), enabled: true, game: play.gameOf() });
         const peek = demo.status();
         if (!peek.nextAt && !rulesFor(vault.get(), peek.kind)) return send(res, 409, { error: "the demo rules are not loaded on this Sprite" });
         const b = await body<{ be?: { cap?: unknown; no?: unknown; word?: unknown } }>(req).catch(() => ({}) as { be?: undefined });
@@ -255,7 +307,7 @@ const httpServer = createServer(async (req, res) => {
       }
       const token = url.searchParams.get("token");
       if (token) return send(res, 200, { result: be.result(token), pending: be.pending()?.token === token });
-      return send(res, 200, { enabled: true, running: agent.isRunning(), ...demo.status(), choices: CHOICES[demo.status().kind] });
+      return send(res, 200, { enabled: true, running: agent.isRunning(), ...demo.status(), choices: CHOICES[demo.status().kind], game: play.gameOf() });
     }
     if (p === "/window/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });

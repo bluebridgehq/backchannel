@@ -33,15 +33,22 @@ export function demoRuns(dir: string, limits = DEMO) {
   }
 
   /** Takes a slot and says which decision to run, or says why not. */
-  function take(now = Date.now()): { ok: true; kind: Kind } | { ok: false; nextAt: number } {
+  function take(now = Date.now()): { ok: true; kind: Kind; at: number } | { ok: false; nextAt: number } {
     const st = status(now);
     if (st.nextAt) return { ok: false, nextAt: st.nextAt };
     const s = load();
     writeFileSync(file, JSON.stringify({ runs: [...s.runs.filter((t) => now - t < limits.windowMs), now], total: s.total + 1 }));
-    return { ok: true, kind: st.kind };
+    return { ok: true, kind: st.kind, at: now };
   }
 
-  return { status, take, exists: () => existsSync(file) };
+  /** Gives back a slot taken at `at` that was never used, so the next visitor gets it. */
+  function giveBack(at: number) {
+    const s = load();
+    if (!s.runs.includes(at)) return;
+    writeFileSync(file, JSON.stringify({ runs: s.runs.filter((t) => t !== at), total: Math.max(0, s.total - 1) }));
+  }
+
+  return { status, take, giveBack, exists: () => existsSync(file) };
 }
 
 /** A small cap for "Ask why", which also asks the model. Kept in memory: a restart only forgives. */

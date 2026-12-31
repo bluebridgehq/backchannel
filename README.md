@@ -21,7 +21,7 @@ Built for Fly.io Hack-mas.
 * Every trick of the nosy assistant fails, each at the layer that should stop it. In the tests, an assistant told to lie fails its audit while the honest ones pass.
 * Box holds the payslips, each person's rules file, an ideas inbox that starts decisions, and a decision log that gains a version every time.
 * Voice through Deepgram and a shared memory through Pinecone, both live.
-* 83 tests, no packages to install, run on every push by GitHub Actions.
+* 87 tests, no packages to install, run on every push by GitHub Actions.
 
 ## Try it live
 
@@ -41,17 +41,21 @@ What to try:
 
 1. Open the home page, pick one of the three decisions, and turn the rooms. In the private room, try to send the payslip to the table and watch the guard stop it.
 2. Open Ada's shared board and press "Be Ada for this run". Set Ada's secret limit, one thing she won't accept and a private word of your own, then start the run and watch the three assistants decide live, in about two minutes, with a line showing which round they are in. When it ends, the board searches every chat line, Box file and prompt Ada's assistant sent to the model for your secrets and shows that none of them is there. "Run with the demo rules" does the same with Ada's usual rules. Click through the steps, press "Hear it" to have the result read aloud, and ask a question under "Ask why".
-3. Under "Decisions on this board", open the one marked "nosy" and look at what the nosy assistant tried beside the chat, with the real error behind each try.
-4. Open `/proof` for every check and what Backchannel does not hide.
+3. Play it with two friends. On Ada's shared board press "Play with two friends". You get three private links, one per seat, and each opens on that seat's own Sprite. Keep Ada's seat and send the other two. Each of you sets your own seat's limit, dealbreaker and private word, and none of you can see the others'. The run starts by itself once all three seats are set. When it ends, each Sprite searches its own copy of the record and its own model prompts for its own seat's secrets, and only the counts are shared: "All three of you: 0 of 9 found".
+4. Under "Decisions on this board", open the one marked "nosy" and look at what the nosy assistant tried beside the chat, with the real error behind each try.
+5. Open `/proof` for every check and what Backchannel does not hide.
 
 The demo button is shared by everyone who visits, and each run costs about ten model calls, so it is strict: two runs every six hours, at least an hour apart, never while a decision is running. The count is kept on Ada's Sprite, so a restart does not reset it, and the board says when the next run opens. Each run takes the next decision in turn (flat hunt, group gift, meeting time). A "Be Ada" run puts the visitor's choices in Ada's vault for that one run, keeps her demo rules on disk, and puts them back when it ends (or when the Sprite starts again, if it stopped mid run). The search uses the same reading as the guard, so a limit of £640 is also looked for as 640, in words, said aloud and as £7,680 a year. Only the visitor who set the secrets sees the result, through a key kept in their browser. "Ask why" is capped at 20 questions an hour for the same reason. Each board keeps its last 30 decisions, so earlier runs stay there to look at.
 
-Each Sprite serves the same four pages:
+A game with friends uses one of those demo runs. Each seat link holds a key that only its own Sprite can check, so a link opens one seat and nothing else, and the Sprites only ever tell each other who is ready and, at the end, how many secrets each seat found. If the three seats are not set within an hour, the game closes, the demo run is given back, and every Sprite goes back to its demo rules.
+
+Each Sprite serves the same five pages:
 
 - `/` is the home page: what Backchannel does, a picker for the three decisions with the reason not to just say it, rooms you can turn, and a private room where you can try to send the payslip to the table. On a phone the private room is laid out top to bottom (room, guard, table) with full size tiles.
 - `/window` is the shared board: the result, then the decision as a few short steps you click through (chat bubbles in each assistant's own voice, the secret vote totals, blocked attacks shown in the chat, and "Show the record" for the full detail). Beside it, what the nosy assistant tried. The options sit below, with the ones that are not for all of us marked, without saying whose no.
 - `/owner?key=...` is that person's private page: their payslip, their rules for each decision, what their assistant did for them, and afterwards a private note on why the choice works for them.
 - `/proof` is every check, the latest "same answers, same record" numbers, and what Backchannel does not hide.
+- `/play?g=...&k=...` is one seat in a game with friends: set that seat's secrets, wait for the others, watch the rounds, and see how many of your secrets turned up (none, so far).
 
 ## Three decisions, one engine
 
@@ -187,7 +191,7 @@ The owner page reads your payslip, keeps every line private, and if you give no 
 npm test
 ```
 
-83 tests, also run by GitHub Actions on every push. The end to end suite starts the whole local platform and checks, among other things, that:
+87 tests, also run by GitHub Actions on every push. The end to end suite starts the whole local platform and checks, among other things, that:
 
 * the chosen flat really fits all three budgets and dealbreakers, and the shared Box file names it
 * no employer, debt, pay figure or budget appears anywhere in public, and none ever reached the talker's prompts
@@ -196,6 +200,7 @@ npm test
 * payslip import from Box, voice, ask why, read aloud, scheduled decisions and rewind all work
 * a group gift and a meeting time run start to finish, an idea dropped in shared Box starts a decision, a rules file in Box is read, and the decision log gains a version each time
 * different secrets with the same answers leave the very same record (a small run of the proof above)
+* a game with friends keeps each seat's secrets on its own Sprite, finds none of them in the record, puts every Sprite's demo rules back, and closes and gives the demo run back when nobody finishes
 
 ## Run it for your own group
 

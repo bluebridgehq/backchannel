@@ -31,6 +31,23 @@
   .be label { display: flex; flex-direction: column; gap: 5px; font-weight: 600; color: var(--ink); }
   .be label small { font-weight: 400; color: var(--muted); }
   .be input, .be select { font: 16px var(--body); padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-height: 44px; width: 100%; }
+  .game { flex-basis: 100%; border-top: 1.5px dashed var(--line); padding-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .game h3 { font: 700 20px/1.2 var(--display); margin: 0; }
+  .game .lead { margin: 0; color: var(--soft); max-width: 70ch; }
+  .game .seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 860px) { .game .seats { grid-template-columns: 1fr; } }
+  .game .seat { border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #fff; min-width: 0; }
+  .game .seat.mine { border-color: var(--green); background: var(--green-soft); }
+  .game .seat .who { display: flex; gap: 10px; align-items: center; }
+  .game .seat .who > span { width: 40px; height: 40px; border-radius: 50%; background: var(--c); color: #fff; display: grid; place-items: center; font: 800 18px var(--display); flex: none; }
+  .game .seat .who b { font: 700 16px var(--display); display: block; }
+  .game .seat .who small { color: var(--muted); }
+  .game .seat .who em { margin-left: auto; white-space: nowrap; font: 700 12.5px var(--body); font-style: normal; padding: 3px 9px; border-radius: 999px; background: var(--ground); color: var(--muted); }
+  .game .seat .who em.ok { background: var(--green-soft); color: var(--green); }
+  .game .link { font: 500 13px/1.3 var(--body); color: var(--soft); background: var(--ground); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
+  .game .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .game .row .btn { min-height: 38px; padding: 0 12px; font-size: 14px; }
+  .game .note { font-size: 14px; color: var(--muted); margin: 0; }
   .be .money { position: relative; display: block; }
   .be .money input { padding-left: 26px; }
   .be .money span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 400; }
@@ -200,7 +217,8 @@
 
   <section class="demo" id="demo" hidden>
     <p id="demoText" aria-live="polite"></p>
-    <div class="btns" id="demoBtns"><button class="btn line" type="button" id="demoBtn">Run with the demo rules</button><button class="btn yellow" type="button" id="beBtn" aria-expanded="false" aria-controls="beForm">Be Ada for this run</button></div>
+    <div class="btns" id="demoBtns"><button class="btn line" type="button" id="demoBtn">Run with the demo rules</button><button class="btn yellow" type="button" id="beBtn" aria-expanded="false" aria-controls="beForm">Be Ada for this run</button><button class="btn" type="button" id="playBtn">Play with two friends</button></div>
+    <div class="game" id="game" hidden></div>
     <form class="be" id="beForm" hidden>
       <div class="av" aria-hidden="true">A</div>
       <div>
@@ -598,16 +616,59 @@ async function drawDemo(r) {
   demoKind = r.kind ?? demoKind;
   const at = (t) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const rule = `The buttons are shared by everyone who visits, so they allow ${r.max} runs every ${r.hours} hours, at least an hour apart.`;
-  $("demoBtns").hidden = !!(r.running || r.nextAt);
-  if (r.running || r.nextAt) { $("beForm").hidden = true; $("beBtn").setAttribute("aria-expanded", "false"); }
+  const gm = r.game?.open && !r.game.started ? r.game : null;
+  $("demoBtns").hidden = !!(r.running || r.nextAt || gm);
+  if (r.running || r.nextAt || gm) { $("beForm").hidden = true; $("beBtn").setAttribute("aria-expanded", "false"); }
+  drawGame(gm);
   $("demoText").innerHTML = r.running
     ? `<strong>A decision is running now.</strong> Watch the assistants below. It takes about two minutes.`
-    : r.nextAt
+    : gm
+      ? `<strong>A game with friends is open until ${at(gm.expiresAt)}.</strong> ${gm.ready.length} of 3 seats are set. The run starts by itself when all three are, and you can watch it here.`
+      : r.nextAt
       ? `<strong>The next demo run opens at ${at(r.nextAt)}</strong> (your time). ${rule} Meanwhile, look through the decisions already on this board.`
       : `<strong>Watch a real run.</strong> This starts ${title2[r.kind] ?? "a decision"} between the three assistants. ${rule}`;
   if (!$("beForm").hidden) drawBe();
 }
 setInterval(() => { if (!showing && !document.hidden) drawDemo(); }, 30000);
+
+const gameStore = {
+  get: () => { try { return JSON.parse(localStorage.getItem("bc-game") || "null"); } catch { return null; } },
+  set: (v) => { try { v ? localStorage.setItem("bc-game", JSON.stringify(v)) : localStorage.removeItem("bc-game"); } catch {} },
+};
+const GAME_ROLES = { ada: "Nurse", bola: "Designer", chidi: "PhD student" };
+function drawGame(gm) {
+  const mine = gameStore.get();
+  if (!gm || !mine || mine.id !== gm.id) { $("game").hidden = true; return; }
+  $("game").hidden = false;
+  const ps = Object.keys(mine.links);
+  $("game").innerHTML = `
+    <h3>Your game is open until ${new Date(gm.expiresAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. Send each friend their own link.</h3>
+    <p class="lead">Each link opens on that seat's own Sprite. Whoever opens it sets that seat's secrets, and no other seat can see them. Keep the links to yourself and your two friends.</p>
+    <div class="seats">${ps.map((p, i) => `<div class="seat${i === 0 ? " mine" : ""}" style="--c:${TINTS[i % 3]}">
+      <div class="who"><span aria-hidden="true">${esc(p[0].toUpperCase())}</span><div><b>${esc(cap(p))}'s seat${i === 0 ? ": you" : ""}</b><small>${esc(GAME_ROLES[p] ?? "")}, on ${esc(p)}'s Sprite</small></div><em class="${gm.ready.includes(p) ? "ok" : ""}">${gm.ready.includes(p) ? "Ready" : "Not yet"}</em></div>
+      <div class="link">${esc(mine.links[p].replace(/^https?:\/\//, "").replace(/&k=.*/, "&k=…"))}</div>
+      <div class="row">${i === 0 ? `<a class="btn" href="${esc(mine.links[p])}" target="_blank" rel="noopener">Open my seat</a>` : `<button class="btn line" type="button" data-copy="${esc(p)}">Copy link</button>${navigator.share ? `<button class="btn line" type="button" data-share="${esc(p)}">Share</button>` : ""}`}</div>
+    </div>`).join("")}</div>
+    <p class="note">If not all three seats are set by then, the game closes, the demo run is given back, and the demo rules return.</p>`;
+}
+$("game").addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  const mine = gameStore.get();
+  if (!b || !mine) return;
+  const p = b.dataset.copy ?? b.dataset.share;
+  const url = mine.links[p];
+  if (b.dataset.share) { navigator.share({ title: "Your seat in Backchannel", text: `Take ${cap(p)}'s seat. Set your secrets, and see if any of them leak.`, url }).catch(() => {}); return; }
+  await navigator.clipboard.writeText(url).then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy link"), 2000); }).catch(() => { b.textContent = "Copy failed"; });
+});
+$("playBtn").onclick = async () => {
+  $("playBtn").disabled = true;
+  const r = await fetch("/window/play", { method: "POST", headers: { "x-demo": "1" } }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : { error: "Could not reach the Sprite." };
+  $("playBtn").disabled = false;
+  if (!r || !r.ok) { $("demoText").innerHTML = `<strong>The game did not start.</strong> ${esc(cap(d.error ?? "something went wrong"))}.`; return; }
+  gameStore.set({ id: d.id, links: d.links });
+  drawDemo();
+};
 
 const BE_TEXT = {
   flat: { cap: ["Most I'll pay a month", "Your share of the rent", 700], no: ["One thing I won't live with", "Nobody will learn it was you"] },

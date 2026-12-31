@@ -5,13 +5,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startFabric, type Fabric } from "../src/sim/fabric.ts";
 import { demoOptions, seed, scriptedChat, SEED } from "../src/sim/demo.ts";
-import { readSecrets, visitorRules } from "../src/agent/beada.ts";
+import { blankIds, readSecrets, visitorRules } from "../src/agent/beada.ts";
+
+test("record and file ids are not read as numbers", () => {
+  assert.equal(blankIds("Saved (file file_5a7ed6f756), checkpoint record-smyc5q4db0761."), "Saved (file an id), checkpoint record-an id.");
+  assert.equal(blankIds("£760 a month for 12 months"), "£760 a month for 12 months");
+});
 
 test("the visitor's choices are checked", () => {
   assert.equal(typeof readSecrets("flat", { cap: 300, no: "basement" }), "string");
   assert.equal(typeof readSecrets("flat", { cap: 700, no: "garden-shed" }), "string");
   assert.equal(typeof readSecrets("flat", { cap: 700, no: "basement", word: "<script>" }), "string");
   assert.equal(typeof readSecrets("flat", { cap: 700, no: "basement", word: "Walthamstow" }), "string", "a word already on the table is refused");
+  assert.equal(typeof readSecrets("flat", { cap: 700, no: "basement", word: "Quiet panic" }), "string", "a part already on the table is refused too");
   assert.deepEqual(readSecrets("flat", { cap: "640", no: "basement", word: " Monzo  overdraft " }), { cap: 640, no: "basement", noLabel: "A basement flat", word: "Monzo overdraft" });
   assert.deepEqual(readSecrets("meeting", { no: "thu-pm" }), { no: "thu-pm", noLabel: "Thursday 2pm" });
   const r = visitorRules(SEED.ada.constraints, { cap: 640, no: "croydon", noLabel: "Croydon", word: "Monzo overdraft" });

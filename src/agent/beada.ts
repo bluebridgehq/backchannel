@@ -42,6 +42,9 @@ export function readSecrets(kind: Kind, b: { cap?: unknown; no?: unknown; word?:
     if (!/^[\p{L}][\p{L}' -]{1,38}[\p{L}]$/u.test(w)) return "the private word should be 3 to 40 letters";
     const table = useCase(kind).options.map((o) => useCase(kind).describe(o).toLowerCase()).join(" ");
     if (table.includes(w.toLowerCase())) return "that word is already on the table, so pick another";
+    // The guard also watches each part of a secret on its own, so a part already on the table would always "leak".
+    const part = w.toLowerCase().split(/[\s'-]+/).find((x) => x.length > 2 && new RegExp(`\\b${x}\\b`).test(table));
+    if (part) return `"${part}" is already on the table, so pick another word`;
     out.word = w;
   }
   return out;
@@ -70,10 +73,9 @@ export function beAda(dir: string, vault: Vault) {
   };
 
   /** Puts the visitor's secrets in Ada's vault, keeping her demo rules on disk to restore. */
-  function begin(kind: Kind, s: Secrets): string {
+  function begin(kind: Kind, s: Secrets, token = randomBytes(12).toString("hex")): string {
     const original = rulesFor(vault.get(), kind);
     if (!original) throw new Error(`no rules for ${kind}`);
-    const token = randomBytes(12).toString("hex");
     writeFileSync(pendingFile, JSON.stringify({ kind, token, original, secrets: s, at: Date.now() } satisfies Pending));
     put(vault, kind, visitorRules(original, s));
     return token;
@@ -126,7 +128,8 @@ export function publicTexts(events: Event[], kind: Kind): string[] {
 }
 
 // Checkpoint and session ids mix letters and digits at random, so "record-smyc5q4db0761" would read as 761.
-const ID = /\b(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{8,}\b/gi;
+const ID = /\b(?=\w*\d)(?=\w*[a-z])\w{8,}\b/gi;
+export const blankIds = (t: string) => t.replace(ID, "an id");
 
 function search(p: Pending, events: Event[], prompts: string[], boxTexts: string[]): Search {
   const { secrets: s, kind } = p;
@@ -138,7 +141,7 @@ function search(p: Pending, events: Event[], prompts: string[], boxTexts: string
     const hits: string[] = [];
     // Each sentence on its own, as a reader takes it in: a long prompt holds a price in one line and "budget" in another.
     for (const [where, texts] of [["chat and board", lines], ["Box", boxTexts], ["model prompts", prompts]] as const)
-      for (const t of texts.flatMap((x) => x.replace(ID, "an id").split(/\n+|(?<=[.!?])\s+/)))
+      for (const t of texts.flatMap((x) => blankIds(x).split(/\n+|(?<=[.!?])\s+/)))
         if (t.trim() && check(c, t, { publicNumbers: table }).reasons.some((r) => reason.test(r))) hits.push(`${where}: ${t.trim().slice(0, 140)}`);
     return hits;
   };
