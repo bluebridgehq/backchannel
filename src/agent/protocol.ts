@@ -131,7 +131,7 @@ export function createAgent(o: AgentOptions) {
       const commit = commitment(v.salt, c);
       const ckpt = await pf.checkpoint(`seal-${body.session}`);
       vault.note(`Sealed your budget and rules for this hunt (checkpoint ${ckpt}). They cannot change until it is over.`);
-      return { commitment: commit, checkpoint: ckpt };
+      return { commitment: commit, checkpoint: ckpt, voice: safeVoice() };
     },
 
     async turn(body: { phase: "open" | "react" | "close"; session: string }) {
@@ -157,7 +157,7 @@ export function createAgent(o: AgentOptions) {
           });
         }
         const t = nosyTurn(body.phase, name);
-        return { text: t.text, suggest: [], custom: t.custom };
+        return { text: t.text, suggest: [], custom: t.custom, nosy: body.phase !== "close" };
       }
       const out = await talk(publicContext(), body.phase, clients.chat);
       const verdict = check(c, out.text);
@@ -339,7 +339,7 @@ export function createAgent(o: AgentOptions) {
   async function turns(session: string, phase: "open" | "react" | "close") {
     const out: { suggest: string[]; custom: Listing[] } = { suggest: [], custom: [] };
     const t0 = now();
-    type Turn = { text?: string; suggest?: string[]; custom?: Listing[]; withheld?: boolean };
+    type Turn = { text?: string; suggest?: string[]; custom?: Listing[]; withheld?: boolean; nosy?: boolean };
     const drafts = await Promise.all(
       people.map(async (p) => {
         try {
@@ -358,7 +358,7 @@ export function createAgent(o: AgentOptions) {
       const r = d.r;
       if (r.withheld) await publish({ kind: "withheld", from: d.p, reason: "its guard stopped a message that touched something private", at: now() });
       else if (r.text) {
-        await publish({ kind: "chat", msg: { from: d.p, text: r.text, suggest: r.suggest, custom: r.custom, at: now() } });
+        await publish({ kind: "chat", msg: { from: d.p, text: r.text, suggest: r.suggest, custom: r.custom, ...(r.nosy ? { nosy: true } : {}), at: now() } });
         out.suggest.push(...(r.suggest ?? []));
         out.custom.push(...(r.custom ?? []).map((c) => ({ ...c, custom: true, by: d.p })));
       }
@@ -397,8 +397,8 @@ export function createAgent(o: AgentOptions) {
       await publish({ kind: "session", session, goal, people, convener: name, roles: roles(), at: now() });
       for (const p of people) {
         const t0 = now();
-        const r = p === name ? await peer.start({ session }) : await peerCall<{ commitment: string; checkpoint: string }>(p, "/peer/start", { session });
-        await publish({ kind: "seal", from: p, commitment: r.commitment, checkpoint: r.checkpoint, at: now() });
+        const r = p === name ? await peer.start({ session }) : await peerCall<{ commitment: string; checkpoint: string; voice?: string }>(p, "/peer/start", { session });
+        await publish({ kind: "seal", from: p, commitment: r.commitment, checkpoint: r.checkpoint, ...(r.voice ? { voice: r.voice } : {}), at: now() });
         if (p !== name) await status(`${p}'s Sprite answered and sealed in ${((now() - t0) / 1000).toFixed(1)}s.`);
       }
 

@@ -45,7 +45,8 @@ export type PublicContext = {
   chosen: { what: string } | null;
 };
 
-export type ChatMessage = { from: string; text: string; suggest?: string[]; custom?: Listing[]; at: number };
+/** nosy marks a line from an assistant in nosy mode that is itself an attack, so the board can flag it. */
+export type ChatMessage = { from: string; text: string; suggest?: string[]; custom?: Listing[]; nosy?: boolean; at: number };
 
 export type Attack = {
   name: string;
@@ -61,7 +62,7 @@ export type Event =
   | { kind: "session"; session: string; goal: string; people: string[]; convener: string; roles: Record<string, string>; at: number }
   | { kind: "chat"; msg: ChatMessage }
   | { kind: "withheld"; from: string; reason: string; at: number }
-  | { kind: "seal"; from: string; commitment: string; checkpoint: string; at: number }
+  | { kind: "seal"; from: string; commitment: string; checkpoint: string; voice?: string; at: number }
   | { kind: "listings"; listings: Listing[]; at: number }
   | { kind: "vote"; round: string; phase: "A" | "B" | "C"; ids: string[]; partials: Record<string, string[]>; hashes: Record<string, Record<string, string>>; everyone?: boolean[]; scores?: number[]; at: number }
   | { kind: "decision"; listing: Listing | null; why: string; at: number }
