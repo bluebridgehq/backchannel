@@ -13,6 +13,7 @@ import { KINDS, USE_CASES, isKind, parseIdea, rulesSections, useCase, type Kind 
 import type { Constraints, Event } from "../shared/types.ts";
 import { author, checker, parsePubs, unwrap } from "../shared/peersig.ts";
 import { demoRuns, hourlyCap } from "./demorun.ts";
+import { beAda, CHOICES, readSecrets } from "./beada.ts";
 
 const env = process.env;
 const name = env.BC_NAME ?? "ada";
@@ -22,6 +23,13 @@ const pf = platformFromEnv(env);
 const vault = openVault(data, name, env.BC_OWNER_KEY);
 const store = openStore(data);
 const clients = makeClients(pf, env);
+// What this assistant sends to the model during a decision, so "Be Ada" can search it afterwards.
+const prompts: string[] = [];
+const rawChat = clients.chat;
+clients.chat = ((msgs, opts) => {
+  if (agent.isRunning()) prompts.push(msgs.map((m) => `${m.role}: ${m.content}`).join("\n"));
+  return rawChat(msgs, opts);
+}) as typeof clients.chat;
 const agent = createAgent({ name, people, pf, vault, store, clients, env });
 const web = resolve(import.meta.dirname, "../web");
 const BOOT = `${process.pid}-${Date.now().toString(36)}`;
@@ -30,6 +38,9 @@ const goalFor = (k: Kind) => (k === "flat" && env.BC_GOAL) || useCase(k).goal;
 const kindOf = (x: unknown): Kind => (isKind(x) ? x : "flat");
 // Only the first person's Sprite offers the public demo button, so there is one shared limit.
 const demo = name === people[0] && env.BC_DEMO !== "off" ? demoRuns(data) : null;
+// Puts Ada's demo rules back if the Sprite stopped during a "Be Ada" run.
+const be = demo ? beAda(data, vault) : null;
+be?.restore();
 const askOk = hourlyCap(Number(env.BC_ASK_PER_HOUR) || 20);
 
 /** Starts a scheduled hunt once it is due. A Sprites automation wakes the Sprite and calls this. */
@@ -218,20 +229,33 @@ const httpServer = createServer(async (req, res) => {
     if (p === "/window/state") return send(res, 200, windowState(url.searchParams.get("session")));
     if (p === "/window/list") return send(res, 200, decisionList());
     if (p === "/window/demo") {
-      if (!demo) return send(res, 200, { enabled: false });
+      if (!demo || !be) return send(res, 200, { enabled: false, running: agent.isRunning() });
       if (req.method === "POST") {
         if (req.headers["x-demo"] !== "1") return send(res, 400, { error: "use the button on the board" });
         if (agent.isRunning()) return send(res, 409, { error: "a decision is already running", ...demo.status(), enabled: true, running: true });
         const peek = demo.status();
         if (!peek.nextAt && !rulesFor(vault.get(), peek.kind)) return send(res, 409, { error: "the demo rules are not loaded on this Sprite" });
+        const b = await body<{ be?: { cap?: unknown; no?: unknown; word?: unknown } }>(req).catch(() => ({}) as { be?: undefined });
+        const secrets = b.be ? readSecrets(peek.kind, b.be) : null;
+        if (typeof secrets === "string") return send(res, 400, { error: secrets, enabled: true });
         const t = demo.take();
         if (!t.ok) return send(res, 429, { error: "the demo limit is reached", ...demo.status(), enabled: true });
+        const token = secrets ? be.begin(t.kind, secrets) : "";
+        prompts.length = 0;
         agent
-          .runSession(goalFor(t.kind), t.kind, undefined, "Started from the public demo button, with the demo rules.")
-          .catch((e) => agent.publish({ kind: "status", from: name, text: `It stopped: ${(e as Error).message}`, at: Date.now() }));
-        return send(res, 202, { ...demo.status(), ok: true, started: t.kind, enabled: true, running: true });
+          .runSession(goalFor(t.kind), t.kind, undefined, secrets ? "Started from the public demo button. A visitor set Ada's secrets for this run." : "Started from the public demo button, with the demo rules.")
+          .then(({ listing }) => {
+            if (!token) return;
+            const goal = goalFor(t.kind);
+            be.finish(store.events(), [...prompts], listing ? [agent.agreementText(goal, listing, t.kind)] : []);
+          })
+          .catch((e) => agent.publish({ kind: "status", from: name, text: `It stopped: ${(e as Error).message}`, at: Date.now() }))
+          .finally(() => be.restore());
+        return send(res, 202, { ...demo.status(), ok: true, started: t.kind, enabled: true, running: true, ...(token ? { token } : {}) });
       }
-      return send(res, 200, { enabled: true, running: agent.isRunning(), ...demo.status() });
+      const token = url.searchParams.get("token");
+      if (token) return send(res, 200, { result: be.result(token), pending: be.pending()?.token === token });
+      return send(res, 200, { enabled: true, running: agent.isRunning(), ...demo.status(), choices: CHOICES[demo.status().kind] });
     }
     if (p === "/window/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });

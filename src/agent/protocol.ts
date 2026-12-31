@@ -615,6 +615,8 @@ export function createAgent(o: AgentOptions) {
       return () => listeners.delete(f);
     },
     isRunning: () => running,
+    /** The text written to the shared Box folder for an agreed option. */
+    agreementText: (goal: string, l: Listing, k: Kind) => agreement(goal, l, useCase(k)),
   };
 }
 
