@@ -12,6 +12,7 @@ import { gbp } from "../shared/listings.ts";
 import { KINDS, USE_CASES, isKind, parseIdea, rulesSections, useCase, type Kind } from "../shared/usecases.ts";
 import type { Constraints, Event } from "../shared/types.ts";
 import { author, checker, parsePubs, unwrap } from "../shared/peersig.ts";
+import { demoRuns, hourlyCap } from "./demorun.ts";
 
 const env = process.env;
 const name = env.BC_NAME ?? "ada";
@@ -27,6 +28,9 @@ const BOOT = `${process.pid}-${Date.now().toString(36)}`;
 
 const goalFor = (k: Kind) => (k === "flat" && env.BC_GOAL) || useCase(k).goal;
 const kindOf = (x: unknown): Kind => (isKind(x) ? x : "flat");
+// Only the first person's Sprite offers the public demo button, so there is one shared limit.
+const demo = name === people[0] && env.BC_DEMO !== "off" ? demoRuns(data) : null;
+const askOk = hourlyCap(Number(env.BC_ASK_PER_HOUR) || 20);
 
 /** Starts a scheduled hunt once it is due. A Sprites automation wakes the Sprite and calls this. */
 function tick(): boolean {
@@ -210,6 +214,22 @@ const httpServer = createServer(async (req, res) => {
     if (p.startsWith("/static/")) return serveFile(res, p.slice(8));
     if (p === "/window/state") return send(res, 200, windowState(url.searchParams.get("session")));
     if (p === "/window/list") return send(res, 200, decisionList());
+    if (p === "/window/demo") {
+      if (!demo) return send(res, 200, { enabled: false });
+      if (req.method === "POST") {
+        if (req.headers["x-demo"] !== "1") return send(res, 400, { error: "use the button on the board" });
+        if (agent.isRunning()) return send(res, 409, { error: "a decision is already running", ...demo.status(), enabled: true, running: true });
+        const peek = demo.status();
+        if (!peek.nextAt && !rulesFor(vault.get(), peek.kind)) return send(res, 409, { error: "the demo rules are not loaded on this Sprite" });
+        const t = demo.take();
+        if (!t.ok) return send(res, 429, { error: "the demo limit is reached", ...demo.status(), enabled: true });
+        agent
+          .runSession(goalFor(t.kind), t.kind, undefined, "Started from the public demo button, with the demo rules.")
+          .catch((e) => agent.publish({ kind: "status", from: name, text: `It stopped: ${(e as Error).message}`, at: Date.now() }));
+        return send(res, 202, { ...demo.status(), ok: true, started: t.kind, enabled: true, running: true });
+      }
+      return send(res, 200, { enabled: true, running: agent.isRunning(), ...demo.status() });
+    }
     if (p === "/window/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
       res.write(": hi\n\n");
@@ -240,6 +260,7 @@ const httpServer = createServer(async (req, res) => {
     if (p === "/window/ask") {
       const q = url.searchParams.get("q") ?? "";
       if (!q.trim()) return send(res, 400, { error: "ask something" });
+      if (!askOk()) return send(res, 429, { error: "Ask why has had a lot of questions this hour. Please try again later; every step is in the log on this page." });
       let hits: { fields: Record<string, unknown> }[] = [];
       try {
         hits = await clients.pineconeSearch("memory", q, 6);
