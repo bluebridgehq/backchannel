@@ -6,10 +6,10 @@ import { openStore, publicState } from "./store.ts";
 import { platformFromEnv } from "./platform.ts";
 import { makeClients } from "./connectors.ts";
 import { createAgent, HttpError, voteText } from "./protocol.ts";
-import { DEFAULTS, RENT_SHARE_OF_PAY, parseConstraints, parsePayslip } from "./parser.ts";
+import { DEFAULTS, RENT_SHARE_OF_PAY, heuristic, parseConstraints, parsePayslip } from "./parser.ts";
 import { check } from "./guard.ts";
 import { gbp } from "../shared/listings.ts";
-import { KINDS, USE_CASES, isKind, useCase, type Kind } from "../shared/usecases.ts";
+import { KINDS, USE_CASES, isKind, parseIdea, rulesSections, useCase, type Kind } from "../shared/usecases.ts";
 import type { Constraints, Event } from "../shared/types.ts";
 
 const env = process.env;
@@ -37,6 +37,44 @@ function tick(): boolean {
   return true;
 }
 if (!agent.isFork()) setInterval(tick, Number(env.BC_TICK_MS ?? 15000)).unref();
+
+/**
+ * The ideas inbox. Anyone in the group saves an idea file (a flat, a gift, a time) into the shared Box
+ * folder; the watching assistant reads new ones and starts a decision with them first on the table.
+ * Ideas already there when it starts watching are only marked as seen.
+ */
+let watching = false;
+async function watchIdeas(first = false): Promise<string> {
+  if (watching || agent.isRunning()) return "busy";
+  watching = true;
+  try {
+    const files = (await clients.boxList(env.BC_BOX_SHARED ?? "")).filter((f) => /idea/i.test(f.name));
+    const seen = new Set(vault.get().seenIdeas ?? []);
+    const fresh = files.filter((f) => !seen.has(f.id));
+    if (!fresh.length) return "nothing new";
+    vault.update({ seenIdeas: [...seen, ...fresh.map((f) => f.id)].slice(-500) });
+    if (first) return `marked ${fresh.length} as seen`;
+    const ideas = (await Promise.all(fresh.map(async (f) => ({ f, idea: parseIdea(await clients.boxRead(f.id), f.name, people.length) })))).filter((x) => x.idea);
+    if (!ideas.length) return "no idea could be read";
+    const kind = ideas[0].idea!.kind;
+    const mine = ideas.filter((x) => x.idea!.kind === kind);
+    if (!rulesFor(vault.get(), kind)) return `no rules for ${kind}`;
+    const u = useCase(kind);
+    const pool = [...mine.map((x) => x.idea!.listing), ...u.options.filter((o) => !mine.some((x) => x.idea!.listing.id === o.id))];
+    agent
+      .runSession(goalFor(kind), kind, pool, `New in the shared Box folder: ${mine.map((x) => `"${x.f.name}" (${u.short(x.idea!.listing)})`).join(", ")}. Starting a ${u.title.toLowerCase()} with ${mine.length === 1 ? "it" : "them"} first.`)
+      .catch((e) => agent.publish({ kind: "status", from: name, text: `It stopped: ${(e as Error).message}`, at: Date.now() }));
+    return `started ${kind} with ${mine.length} idea(s)`;
+  } catch (e) {
+    return `could not read the shared folder: ${(e as Error).message.slice(0, 80)}`;
+  } finally {
+    watching = false;
+  }
+}
+if (!agent.isFork() && env.BC_WATCH_BOX === "1") {
+  void watchIdeas(true);
+  setInterval(() => void watchIdeas(), Number(env.BC_WATCH_MS ?? 60000)).unref();
+}
 
 if (env.BC_NOSY === "1" && !vault.get().nosy && !agent.isFork()) vault.update({ nosy: true });
 
@@ -283,6 +321,17 @@ const httpServer = createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
       if (route === "tick" && req.method === "POST") return send(res, 200, { started: tick() });
+      if (route === "ideas" && req.method === "POST") return send(res, 200, { result: await watchIdeas() });
+      if (route === "boxrules" && req.method === "POST") {
+        // A rules.txt in the owner's own Box folder, one section per use case. Read without the model;
+        // the owner checks the result on their page before anything is saved.
+        const files = await clients.boxList(env.BC_BOX_PRIVATE ?? "");
+        const f = files.find((x) => /rules/i.test(x.name));
+        if (!f) return send(res, 404, { error: "no rules file in your Box folder yet (call it rules.txt)" });
+        const sections = rulesSections(await clients.boxRead(f.id));
+        const rules = Object.fromEntries(Object.entries(sections).map(([k, text]) => [k, heuristic(text ?? "", rulesFor(v, k as Kind) ?? v.constraints ?? DEFAULTS, k as Kind)]));
+        return send(res, 200, { from: `Box: ${f.name}`, rules });
+      }
       if (route === "audit" && req.method === "POST") {
         const b = await body<{ target: string }>(req);
         return send(res, 200, { result: await agent.requestAudit(b.target) });

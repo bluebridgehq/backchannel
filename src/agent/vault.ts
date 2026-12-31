@@ -23,6 +23,8 @@ export type VaultData = {
   schedule?: { goal: string; at: number; kind?: Kind };
   liar?: boolean;
   nosy?: boolean;
+  /** Idea files in the shared Box folder already looked at, so each starts at most one decision. */
+  seenIdeas?: string[];
   notes: { at: number; text: string }[];
   /** The latest "why this works for you" note, also saved to the owner's own Box folder. */
   privateNote?: { session: string; title: string; lines: string[] };

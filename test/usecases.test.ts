@@ -80,3 +80,35 @@ test("the audit replays a gift decision from the sealed checkpoint", async () =>
   assert.equal(r.status, 200);
   assert.equal(r.body.result, "PASS");
 });
+
+const drop = (folder: string, name: string, content: string) =>
+  fetch(`${fabric.url}/fabric/box`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ folder, name, content }) });
+
+test("an idea saved in the shared Box folder starts a decision with it on the table", async () => {
+  await owner("bola", "ideas", {});
+  assert.equal((await drop("f_shared", "gift idea pottery.txt", "Kind: gift\nWhat: A pottery class for two\nCost: £135\nTags: experience, art")).status, 201);
+  const r = await owner("bola", "ideas", {});
+  assert.match(r.body.result, /started gift/);
+  for (let i = 0; i < 300; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    const st = await (await fetch(`${fabric.agentUrl("bola")}/window/state`)).json();
+    const ev: Event[] = st.events;
+    if (!st.running && ev.some((e) => e.kind === "record" && e.what === "pinecone")) {
+      assert.ok(ev.some((e) => e.kind === "status" && /gift idea pottery\.txt/.test(e.text)), "the board says which file started it");
+      assert.ok(JSON.stringify(ev).includes("idea-a-pottery-class-for-two"), "the idea is on the table");
+      assert.equal((await owner("bola", "ideas", {})).body.result, "nothing new", "each idea starts one decision only");
+      return;
+    }
+  }
+  assert.fail("the idea decision did not finish");
+});
+
+test("rules can come from a rules file in the owner's own Box folder", async () => {
+  await drop("f_chidi", "rules.txt", "# Group gift\nat most £40, no alcohol\n\n# Meeting time\nI'm busy on tuesday morning and friday afternoon");
+  const r = await owner("chidi", "boxrules", {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.rules.gift.maxShare, 40);
+  assert.ok(r.body.rules.gift.dealbreakers.includes("alcohol"));
+  assert.ok(r.body.rules.meeting.dealbreakers.includes("tue-am") && r.body.rules.meeting.dealbreakers.includes("fri-pm"));
+  assert.equal((await owner("ada", "boxrules", {})).status, 404, "no rules file, nothing made up");
+});
