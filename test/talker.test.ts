@@ -53,3 +53,17 @@ test("when no model gives a usable line, the three assistants still say differen
   assert.equal(lines.size, 3);
   assert.doesNotMatch([...lines].join(" "), /text\s*:/);
 });
+
+test("once votes are in, an option that does not work for everyone is never pointed at", async () => {
+  const voted: PublicContext = {
+    ...ctx,
+    candidates: [...ctx.candidates, { id: "brixton-terrace", what: "Terrace with a garden, Brixton" }],
+    results: [{ id: "walthamstow-maisonette", everyone: true }, { id: "brixton-terrace", everyone: false }],
+  };
+  const r = await talk(voted, "react", async () => '{"text":"Walthamstow it is.","suggest":["brixton-terrace","walthamstow-maisonette"]}');
+  assert.deepEqual(r.suggest, ["walthamstow-maisonette"]);
+  const sys = buildPrompt({ ...voted, persona: "A PhD student, home a lot" }, "react");
+  assert.match(sys[0].content, /first person/);
+  assert.match(sys[0].content, /Do not recite it/);
+  assert.match(sys[1].content, /do not praise, suggest or bring back one that does not/);
+});
