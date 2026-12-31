@@ -1,4 +1,5 @@
 import type { Constraints, MoneyLine } from "../shared/types.ts";
+import { newPeerKey } from "../shared/peersig.ts";
 import type { Kind } from "../shared/usecases.ts";
 import type { Connection, FabricOptions, Grant, SpriteSpec } from "./fabric.ts";
 
@@ -107,6 +108,8 @@ export function toPayslip(p: { employer: string; money: MoneyLine[] }): string {
 export const ownerKey = (p: string) => `${p}-demo-key`;
 
 export function demoOptions(root: string, extra: Partial<FabricOptions> = {}): FabricOptions {
+  const keys = Object.fromEntries(PEOPLE.map((p) => [p, newPeerKey()]));
+  const pubs = PEOPLE.map((p) => `${p}:${keys[p].pub}`).join(",");
   const sprites: SpriteSpec[] = PEOPLE.map((p) => ({
     name: p,
     labels: ["backchannel", `person-${p}`],
@@ -116,6 +119,8 @@ export function demoOptions(root: string, extra: Partial<FabricOptions> = {}): F
       BC_PEOPLE: PEOPLE.join(","),
       BC_ROLES: PEOPLE.map((x) => `${x}:${ROLES[x]}`).join(","),
       BC_OWNER_KEY: ownerKey(p),
+      BC_PEER_SECRET: keys[p].secret,
+      BC_PEER_PUBS: pubs,
       BC_LLM_PROVIDER: "openrouter",
       BC_CONN_LLM: "conn_llm",
       BC_CONN_PINECONE: "conn_pinecone",

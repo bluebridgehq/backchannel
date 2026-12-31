@@ -11,6 +11,7 @@ import { check } from "./guard.ts";
 import { gbp } from "../shared/listings.ts";
 import { KINDS, USE_CASES, isKind, parseIdea, rulesSections, useCase, type Kind } from "../shared/usecases.ts";
 import type { Constraints, Event } from "../shared/types.ts";
+import { author, checker, parsePubs, unwrap } from "../shared/peersig.ts";
 
 const env = process.env;
 const name = env.BC_NAME ?? "ada";
@@ -124,14 +125,34 @@ function fail(res: ServerResponse, e: unknown) {
 
 // ---------------------------------------------------------------- peer service (granted only)
 
+const peerPubs = parsePubs(env.BC_PEER_PUBS);
+const checkSig = peerPubs.size ? checker(peerPubs) : null;
+if (!checkSig) console.warn("[peer] BC_PEER_PUBS is not set, so peer messages are not checked");
+
 const peerServer = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", "http://x");
-    const b = await body<Record<string, unknown>>(req);
-    const route = url.pathname.replace(/^\/peer\//, "");
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const { sig, payload } = unwrap(Buffer.concat(chunks).toString());
+    const b = (payload ? JSON.parse(payload) : {}) as Record<string, unknown>;
+    const route = url.pathname.replace(/^.*\/peer\//, "");
     if (url.pathname === "/healthz") return send(res, 200, { ok: true, boot: BOOT });
     const handlers = agent.peer as unknown as Record<string, (b: unknown) => unknown>;
     if (!(route in handlers) || req.method !== "POST") return send(res, 404, { error: "no such peer route" });
+    if (checkSig) {
+      let who: string;
+      try {
+        who = checkSig(sig, route, payload);
+      } catch (e) {
+        return send(res, 401, { error: `refused: ${(e as Error).message}` });
+      }
+      // The convener passes the others' chat lines and seals along, so it may relay; nobody else may post as someone.
+      const convener = publicState(store.events()).convener;
+      const claimed = route === "event" ? author(b as unknown as Event, convener) : route === "share" ? String(b.from ?? "") : null;
+      const relayed = route === "event" && who === convener && (b as { kind?: string }).kind !== "session";
+      if (claimed && claimed !== who && !relayed) return send(res, 403, { error: `refused: signed by ${who}, but it says it is from ${claimed}` });
+    }
     send(res, 200, await handlers[route](b));
   } catch (e) {
     fail(res, e);

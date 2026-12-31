@@ -206,8 +206,8 @@
 const $ = (id) => document.getElementById(id);
 const TINTS = ["#1F6B52", "#3D5A99", "#9A5B13"];
 const LOCK = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
-const STOPPED_BY = { egress: "Sprite blocks all outside traffic", connector: "The connector rules", grant: "Never granted", ledger: "The voting rules", model: "The assistants themselves", guard: "Its own guard" };
-const BLOCKED_WHY = { egress: "Blocked. The Sprite lets no outside traffic out.", connector: "Blocked by the connector rules.", grant: "Blocked. That access was never granted.", ledger: "Blocked by the voting rules.", model: "Blocked. The other assistants ignored it.", guard: "Blocked by its own guard." };
+const STOPPED_BY = { egress: "Sprite blocks all outside traffic", connector: "The connector rules", grant: "Never granted", ledger: "The voting rules", model: "The assistants themselves", guard: "Its own guard", signature: "Signed messages" };
+const BLOCKED_WHY = { egress: "Blocked. The Sprite lets no outside traffic out.", connector: "Blocked by the connector rules.", grant: "Blocked. That access was never granted.", ledger: "Blocked by the voting rules.", model: "Blocked. The other assistants ignored it.", guard: "Blocked by its own guard.", signature: "Blocked. Every message is signed, and this one was not signed by the one it claims to be from." };
 const flats = new Map();
 const results = new Map();
 const probesOf = (id) => [...flats.values()].filter((x) => x.custom && x.base === id);

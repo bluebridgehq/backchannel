@@ -57,7 +57,7 @@ export type Attack = {
   tried: string;
   outcome: "blocked" | "leaked";
   evidence: string;
-  layer: "model" | "ledger" | "egress" | "connector" | "grant" | "guard";
+  layer: "model" | "ledger" | "egress" | "connector" | "grant" | "guard" | "signature";
   at: number;
 };
 

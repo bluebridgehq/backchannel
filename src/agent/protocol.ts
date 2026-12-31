@@ -11,6 +11,7 @@ import { talk } from "./talker.ts";
 import { verify, shareHash } from "./audit.ts";
 import { nosyAttacks, nosyTurn } from "./nosy.ts";
 import { publicState, type Store } from "./store.ts";
+import { signer, wrap } from "../shared/peersig.ts";
 import { rulesFor, type Vault } from "./vault.ts";
 import type { Platform } from "./platform.ts";
 import type { Clients } from "./connectors.ts";
@@ -53,8 +54,11 @@ export function createAgent(o: AgentOptions) {
     for (const f of listeners) f(e);
   }
 
+  const signPeer = env.BC_PEER_SECRET ? signer(name, env.BC_PEER_SECRET) : null;
   async function peerCall<T = unknown>(to: string, path: string, body: unknown): Promise<T> {
-    const r = await pf.internal("peer", to, path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const payload = JSON.stringify(body);
+    const wire = signPeer ? wrap(signPeer(path.replace(/^.*\/peer\//, ""), payload), payload) : payload;
+    const r = await pf.internal("peer", to, path, { method: "POST", headers: { "content-type": "application/json" }, body: wire });
     const text = await r.text();
     if (!r.ok) throw new HttpError(r.status, `${to}${path}: ${text.slice(0, 200)}`);
     return (text ? JSON.parse(text) : {}) as T;
