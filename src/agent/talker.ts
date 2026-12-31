@@ -80,7 +80,7 @@ export function usedWords(ctx: PublicContext): string[] {
   for (const m of ctx.transcript.slice(-9)) {
     for (const w of new Set(m.text.toLowerCase().match(/[a-z']{4,}/g) ?? [])) if (!COMMON.has(w) && !names.has(w)) count.set(w, (count.get(w) ?? 0) + 1);
   }
-  return [...count.entries()].filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([w]) => w);
+  return [...count.entries()].filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 24).map(([w]) => w);
 }
 
 /** Tidies a line: no dashes, no "the A thing", no plus signs for "and". */
@@ -88,6 +88,7 @@ export function tidy(text: string): string {
   return text
     .replace(/\s*[—–]\s*/g, ", ")
     .replace(/\s+\+\s+/g, " and ")
+    .replace(/\bvibes?\b/gi, "feel")
     .replace(/\b(the|a|an) (a|an) (?=\w)/gi, "$1 ")
     .replace(/,\s*,/g, ",")
     .replace(/,\s*([.!?])/g, "$1");

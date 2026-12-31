@@ -6,6 +6,7 @@ import type { PublicContext } from "../src/shared/types.ts";
 test("lines lose dashes and doubled articles", () => {
   assert.equal(tidy("We can split the A good coffee machine — nice."), "We can split the good coffee machine, nice.");
   assert.equal(tidy("Garden + quiet street"), "Garden and quiet street");
+  assert.equal(tidy("Which feels more like Tolu's vibe?"), "Which feels more like Tolu's feel?");
   assert.equal(nameOf("A good coffee machine"), "good coffee machine");
 });
 
