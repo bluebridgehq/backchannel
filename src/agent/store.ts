@@ -2,6 +2,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Event, Listing } from "../shared/types.ts";
+import type { Kind } from "../shared/usecases.ts";
 
 export type VoteRecord = {
   session: string;
@@ -41,6 +42,7 @@ export type Store = ReturnType<typeof openStore>;
 /** What everyone knows about the current session, rebuilt from the public log. */
 export function publicState(events: Event[]) {
   let session = "";
+  let kind: Kind = "flat";
   let goal = "";
   let people: string[] = [];
   let convener = "";
@@ -52,7 +54,7 @@ export function publicState(events: Event[]) {
   let decision: Listing | null = null;
   for (const e of events) {
     if (e.kind === "session") {
-      session = e.session; goal = e.goal; people = e.people; convener = e.convener; roles = e.roles ?? {};
+      session = e.session; kind = e.usecase ?? "flat"; goal = e.goal; people = e.people; convener = e.convener; roles = e.roles ?? {};
     }
     if (e.kind === "seal") commitments[e.from] = e.commitment;
     if (e.kind === "listings") for (const l of e.listings) listings.set(l.id, l);
@@ -60,5 +62,5 @@ export function publicState(events: Event[]) {
     if (e.kind === "vote") shareHashes[e.round] = e.hashes;
     if (e.kind === "decision") decision = e.listing;
   }
-  return { session, goal, people, convener, roles, commitments, listings, outcomes, shareHashes, decision };
+  return { session, kind, goal, people, convener, roles, commitments, listings, outcomes, shareHashes, decision };
 }

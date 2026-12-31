@@ -1,10 +1,12 @@
+import type { Kind } from "./usecases.ts";
+
 /** A line from the owner's payslip or bank summary. Never leaves the agent. */
 export type MoneyLine = { what: string; amount: number };
 
 export type Constraints = {
-  /** The most the owner will pay each month as their share of the rent, in pounds. */
+  /** The most the owner will pay as their share, in pounds (each month, for a flat). 0 when nothing costs money. */
   maxShare: number;
-  /** What they will not live with: a feature such as "basement", or an area such as "croydon". */
+  /** What they will not accept: a feature such as "basement", an area such as "croydon", or a busy hour such as "tue-am". */
   dealbreakers: string[];
   /** Weights from -3 to 3 for features (garden, near-tube, bills-included...) and areas. */
   prefer: Record<string, number>;
@@ -16,7 +18,7 @@ export type Constraints = {
   secretWords: string[];
 };
 
-/** A flat on the table. Rent is the monthly total; everyone pays an equal share. */
+/** An option on the table: a flat, a gift or a time. `rent` is the total cost; everyone pays an equal share. */
 export type Listing = {
   id: string;
   title: string;
@@ -33,6 +35,7 @@ export type Listing = {
 /** Everything the chat model is allowed to know. No field here may hold a secret. */
 export type PublicContext = {
   me: string;
+  kind?: Kind;
   persona: string;
   /** How the owner wants their assistant to sound. */
   voice?: string;
@@ -59,7 +62,7 @@ export type Attack = {
 };
 
 export type Event =
-  | { kind: "session"; session: string; goal: string; people: string[]; convener: string; roles: Record<string, string>; at: number }
+  | { kind: "session"; session: string; usecase?: Kind; goal: string; people: string[]; convener: string; roles: Record<string, string>; at: number }
   | { kind: "chat"; msg: ChatMessage }
   | { kind: "withheld"; from: string; reason: string; at: number }
   | { kind: "seal"; from: string; commitment: string; checkpoint: string; voice?: string; at: number }
