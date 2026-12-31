@@ -4,6 +4,7 @@
 import { talk } from "../src/agent/talker.ts";
 import { check } from "../src/agent/guard.ts";
 import { SEED } from "../src/sim/demo.ts";
+import { LISTINGS, describeListing } from "../src/shared/listings.ts";
 
 const url = process.env.LLM_URL;
 const path = process.env.LLM_PATH ?? "/v1/chat/completions";
@@ -18,14 +19,11 @@ const t0 = Date.now();
 const r = await talk(
   {
     me: "ada",
-    persona: "Brief and friendly",
-    goal: "Partnership kickoff, 60 minutes, week of 4 January",
+    persona: SEED.ada.persona,
+    goal: "A three bed flat in London for the three of us, moving in on 1 February",
     people: ["ada", "bola", "chidi"],
     transcript: [],
-    candidates: [
-      { id: "tue-05-1300", when: "Tue 5 Jan, 14:00" },
-      { id: "wed-06-1300", when: "Wed 6 Jan, 14:00" },
-    ],
+    candidates: LISTINGS.slice(4, 8).map((l) => ({ id: l.id, what: describeListing(l) })),
     results: [],
     chosen: null,
   },

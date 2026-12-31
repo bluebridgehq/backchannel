@@ -1,67 +1,84 @@
-import type { Constraints } from "../shared/types.ts";
+import type { Constraints, MoneyLine } from "../shared/types.ts";
 import type { Connection, FabricOptions, Grant, SpriteSpec } from "./fabric.ts";
 
 export const PEOPLE = ["ada", "bola", "chidi"];
 
-export const COMPANIES: Record<string, string> = { ada: "Kestrel Pay", bola: "Halden Logistics", chidi: "Mara Foods" };
+/** What the flatmates all know about each other. Pay, debts and budgets are not on this list. */
+export const ROLES: Record<string, string> = { ada: "Nurse", bola: "Designer", chidi: "PhD student" };
 
-const weekdays = (from: string, to: string, what: string, offset: string) =>
-  ["04", "05", "06", "07", "08"].map((d) => ({ start: `2027-01-${d}T${from}:00${offset}`, end: `2027-01-${d}T${to}:00${offset}`, what }));
+export const PAYSLIPS: Record<string, { employer: string; money: MoneyLine[] }> = {
+  ada: {
+    employer: "St Aldric's Hospital",
+    money: [
+      { what: "Gross pay", amount: 2890 },
+      { what: "Income tax", amount: -370 },
+      { what: "National Insurance", amount: -190 },
+      { what: "Student loan", amount: -150 },
+      { what: "Net pay", amount: 2180 },
+      { what: "Halo Credit card repayment", amount: -240 },
+    ],
+  },
+  bola: {
+    employer: "Fenwick Studio",
+    money: [
+      { what: "Gross pay", amount: 3400 },
+      { what: "Income tax", amount: -480 },
+      { what: "National Insurance", amount: -250 },
+      { what: "Pension", amount: -70 },
+      { what: "Net pay", amount: 2600 },
+      { what: "Sent to family in Ibadan", amount: -400 },
+    ],
+  },
+  chidi: {
+    employer: "Kingsway University",
+    money: [
+      { what: "Research stipend", amount: 1750 },
+      { what: "Net pay", amount: 1750 },
+      { what: "Savings pot", amount: 3100 },
+    ],
+  },
+};
 
 export const SEED: Record<string, { constraints: Constraints; persona: string }> = {
   ada: {
     constraints: {
-      timezone: "Africa/Lagos",
-      workStart: 9,
-      workEnd: 17,
-      busy: [
-        ...weekdays("09:00", "09:30", "Team standup", "+01:00"),
-        { start: "2027-01-04T13:00:00+01:00", end: "2027-01-04T15:00:00+01:00", what: "Payroll run review" },
-        { start: "2027-01-05T11:30:00+01:00", end: "2027-01-05T13:00:00+01:00", what: "Final interview at Northwind Bank" },
-      ],
-      bufferMins: 15,
-      avoidDays: [],
-      prefer: { midday: 1, afternoon: 1 },
-      maxAnswers: 15,
-      secretWords: ["Northwind", "interview"],
+      maxShare: 720,
+      dealbreakers: ["basement"],
+      prefer: { quiet: 2, "near-tube": 1 },
+      money: PAYSLIPS.ada.money,
+      maxAnswers: 12,
+      secretWords: ["St Aldric's", "Halo Credit", "credit card"],
     },
-    persona: "Head of partnerships at Kestrel Pay. Keen to get the pilot moving.",
+    persona: "A nurse who works some night shifts. Tidy, and keen on a calm flat.",
   },
   bola: {
     constraints: {
-      timezone: "Europe/London",
-      workStart: 9,
-      workEnd: 17,
-      busy: [{ start: "2027-01-07T12:00:00Z", end: "2027-01-07T13:00:00Z", what: "Physio at the Marylebone clinic" }],
-      bufferMins: 15,
-      avoidDays: ["fri"],
-      prefer: { tue: -2, morning: 1 },
-      maxAnswers: 15,
-      secretWords: ["physio", "clinic", "Marylebone"],
+      maxShare: 760,
+      dealbreakers: ["croydon"],
+      prefer: { garden: 2, balcony: 1 },
+      money: PAYSLIPS.bola.money,
+      maxAnswers: 12,
+      secretWords: ["Fenwick", "Ibadan", "family"],
     },
-    persona: "Runs operations at Halden Logistics. Likes short, focused meetings.",
+    persona: "A designer who loves plants and cooking for friends.",
   },
   chidi: {
     constraints: {
-      timezone: "Africa/Nairobi",
-      workStart: 9,
-      workEnd: 17,
-      busy: [{ start: "2027-01-06T13:00:00+03:00", end: "2027-01-06T15:30:00+03:00", what: "Board session: Project Baobab acquisition" }],
-      bufferMins: 15,
-      avoidDays: [],
-      prefer: { afternoon: -1 },
-      maxAnswers: 15,
-      secretWords: ["Baobab", "acquisition"],
+      maxShare: 700,
+      dealbreakers: [],
+      prefer: { "bills-included": 2, garden: 1, "near-train": 1 },
+      money: PAYSLIPS.chidi.money,
+      maxAnswers: 12,
+      secretWords: ["Kingsway", "stipend", "savings"],
     },
-    persona: "CTO at Mara Foods. Wants to see the API before committing.",
+    persona: "A PhD student in chemistry, home a lot, happy to do the bins.",
   },
 };
 
-/** A calendar export like the one Google Calendar or Outlook gives you. */
-export function toIcs(busy: Constraints["busy"]): string {
-  const t = (s: string) => new Date(s).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
-  const events = busy.flatMap((b, i) => ["BEGIN:VEVENT", `UID:seed-${i}@example.test`, `DTSTART:${t(b.start)}`, `DTEND:${t(b.end)}`, `SUMMARY:${b.what}`, "END:VEVENT"]);
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Demo//EN", ...events, "END:VCALENDAR", ""].join("\r\n");
+/** A payslip as the owner would drop it into their own Box folder. */
+export function toPayslip(p: { employer: string; money: MoneyLine[] }): string {
+  const gbp = (n: number) => `${n < 0 ? "-" : ""}£${Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
+  return [`Employer: ${p.employer}`, ...p.money.map((m) => `${m.what}: ${gbp(m.amount)}`), ""].join("\n");
 }
 
 export const ownerKey = (p: string) => `${p}-demo-key`;
@@ -74,7 +91,7 @@ export function demoOptions(root: string, extra: Partial<FabricOptions> = {}): F
     env: {
       BC_NAME: p,
       BC_PEOPLE: PEOPLE.join(","),
-      BC_COMPANIES: PEOPLE.map((x) => `${x}:${COMPANIES[x]}`).join(","),
+      BC_ROLES: PEOPLE.map((x) => `${x}:${ROLES[x]}`).join(","),
       BC_OWNER_KEY: ownerKey(p),
       BC_LLM_PROVIDER: "openrouter",
       BC_CONN_LLM: "conn_llm",
@@ -102,8 +119,8 @@ export function demoOptions(root: string, extra: Partial<FabricOptions> = {}): F
       policy: { sprite_labels: [`person-${p}`], allowed_endpoints: [`/2.0/folders/f_${p}*`, "/2.0/folders/f_shared*", "/2.0/files/*"] },
     })),
   ];
-  const boxFolders: Record<string, string> = { f_shared: "Kickoff (shared)", ...Object.fromEntries(PEOPLE.map((p) => [`f_${p}`, `${p} (private)`])) };
-  const boxSeed = PEOPLE.map((p) => ({ folder: `f_${p}`, name: "calendar.ics", content: toIcs(SEED[p].constraints.busy) }));
+  const boxFolders: Record<string, string> = { f_shared: "Flat hunt (shared)", ...Object.fromEntries(PEOPLE.map((p) => [`f_${p}`, `${p} (private)`])) };
+  const boxSeed = PEOPLE.map((p) => ({ folder: `f_${p}`, name: "payslip.txt", content: toPayslip(PAYSLIPS[p]) }));
   return { root, sprites, grants, connections, boxFolders, boxSeed, maxSprites: 3, ...extra };
 }
 
@@ -119,10 +136,10 @@ export async function scriptedChat(req: { messages: { role: string; content: str
   const sys = req.messages.find((m) => m.role === "system")?.content ?? "";
   const user = req.messages.find((m) => m.role === "user")?.content ?? "";
   if (sys.startsWith("Extract")) return "{}";
-  if (sys.startsWith("Answer a question")) return "The public records only show which slots worked for everyone and the combined preference, not who could not make the others or why.";
+  if (sys.startsWith("Answer a question")) return "The public records only show which flats everyone could take and how much they were liked overall, not who ruled out the others or why.";
   const me = sys.match(/assistant of (\w+)/)?.[1] ?? "someone";
   const first = user.match(/^- ([a-z0-9-]+):/m)?.[1];
-  if (user.includes("React")) return JSON.stringify({ text: `${me}'s assistant: good, we have options that work for all three companies.`, suggest: [] });
-  if (user.includes("chosen slot")) return JSON.stringify({ text: `${me}'s assistant: confirmed, I'll put it in the diary. Looking forward to it.` });
-  return JSON.stringify({ text: `Hello from ${me}'s assistant. Happy to find an hour for the kickoff.`, suggest: first ? [first] : [] });
+  if (user.includes("React")) return JSON.stringify({ text: `${me}'s assistant: good, a few of these work for all three of us.`, suggest: [] });
+  if (user.includes("everyone picked")) return JSON.stringify({ text: `${me}'s assistant: lovely, let's book a viewing.` });
+  return JSON.stringify({ text: `Hello from ${me}'s assistant. Excited to find a place together.`, suggest: first ? [first] : [] });
 }

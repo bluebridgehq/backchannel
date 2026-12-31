@@ -31,7 +31,7 @@ export type FabricOptions = {
   ollama?: { url: string; model: string };
   agentEntry?: string;
   quiet?: boolean;
-  /** Files already in Box when the fabric starts, e.g. each person's calendar export. */
+  /** Files already in Box when the fabric starts, e.g. each person's payslip. */
   boxSeed?: { folder: string; name: string; content: string }[];
   /** Refuse forks past this many Sprites, like the free plan does (3). */
   maxSprites?: number;
