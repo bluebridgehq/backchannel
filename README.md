@@ -4,6 +4,19 @@ A group decides together without anyone saying the private part out loud.
 
 Ada, Bola and Chidi share a life: a flat hunt, a gift for a friend, an hour to sign a lease. Each has an AI assistant on their own Fly.io Sprite. Each assistant knows what its owner would rather not say: the real budget, the payslip, why Tuesday morning is impossible. The three assistants meet on a shared board, find the options that work for everyone, pick the one they like most overall, and write it to a shared Box folder. When an option does not work for someone, it simply drops out. Nobody learns whose no it was, or why.
 
+## Try it live
+
+Backchannel runs on three Fly.io Sprites, one per person. Each Sprite is that person's own assistant, running the same app with its own private data.
+
+| | Link |
+| --- | --- |
+| Start here: home page, shared board and proof | https://ada-catpp.sprites.app |
+| Ada's Sprite | https://ada-catpp.sprites.app/window |
+| Bola's Sprite | https://bola-catpp.sprites.app/window |
+| Chidi's Sprite | https://chidi-catpp.sprites.app/window |
+
+The shared board is not a fourth site. Every assistant sends each public step to the other two, and each keeps its own copy, so all three boards show the same decision. Each private page (`/owner`) opens only with its owner's key, so those links are not listed here. A Sprite that has been idle may take a few seconds to wake.
+
 ## Three decisions, one engine
 
 | Decision | What stays private | Why not just say it |
