@@ -77,7 +77,8 @@ export function makeClients(pf: Platform, env = process.env) {
     const fd = new FormData();
     fd.set("attributes", JSON.stringify({ name, parent: { id: folderId } }));
     fd.set("file", new Blob([content], { type: mime }), name);
-    const r = await pf.gateway(c.providers.box, c.ids.box, "/2.0/files/content", { method: "POST", body: fd });
+    // The Box connector takes uploads here, not at Box's own /2.0/files/content.
+    const r = await pf.gateway(c.providers.box, c.ids.box, "/upload/files/content", { method: "POST", body: fd });
     if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const data = (await r.json()) as { entries: { id: string }[] };
     return { id: data.entries[0].id };

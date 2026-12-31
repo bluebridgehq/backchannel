@@ -119,7 +119,7 @@ export function demoOptions(root: string, extra: Partial<FabricOptions> = {}): F
     ...PEOPLE.map((p) => ({
       id: `conn_box_${p}`,
       provider: "box",
-      policy: { sprite_labels: [`person-${p}`], allowed_endpoints: [`/2.0/folders/f_${p}*`, "/2.0/folders/f_shared*", "/2.0/files/*"] },
+      policy: { sprite_labels: [`person-${p}`], allowed_endpoints: [`/2.0/folders/f_${p}*`, "/2.0/folders/f_shared*", "/2.0/files/*", "/upload/files/content"] },
     })),
   ];
   const boxFolders: Record<string, string> = { f_shared: "Flat hunt (shared)", ...Object.fromEntries(PEOPLE.map((p) => [`f_${p}`, `${p} (private)`])) };

@@ -225,7 +225,7 @@ export async function startFabric(opts: FabricOptions) {
         res.writeHead(200, { "content-type": "text/plain" });
         return res.end(f.content);
       }
-      if (p === "/2.0/files/content" && req.method === "POST") {
+      if (p === "/upload/files/content" && req.method === "POST") {
         const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] ?? "" }, body }).formData();
         const attrs = JSON.parse(String(form.get("attributes")));
         const file = form.get("file") as File;
