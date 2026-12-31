@@ -6,6 +6,9 @@ Ada, Bola and Chidi share a life: a flat hunt, a gift for a friend, an hour to s
 
 Built for Fly.io Hack-mas.
 
+**Watch the demo video (3 minutes):** https://youtu.be/bh-q59OGy-M
+**Try it live:** open [Ada's shared board](https://ada-catpp.sprites.app/window) and press "Run a demo decision".
+
 **At a glance**
 
 * Three assistants on three real Sprites, talking only to each other's `peer` service, with all outside traffic blocked.
