@@ -185,3 +185,7 @@ deploy/       sprites.sh
 docs/         PRD.md and PLAN.md
 test/         node:test suites
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
