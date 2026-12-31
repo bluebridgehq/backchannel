@@ -352,30 +352,26 @@ export function createAgent(o: AgentOptions) {
     const out: { suggest: string[]; custom: Listing[] } = { suggest: [], custom: [] };
     const t0 = now();
     type Turn = { text?: string; suggest?: string[]; custom?: Listing[]; withheld?: boolean; nosy?: boolean };
-    const drafts = await Promise.all(
-      people.map(async (p) => {
-        try {
-          const r: Turn = p === name ? await peer.turn({ phase, session }) : await peerCall<Turn>(p, "/peer/turn", { phase, session });
-          return { p, r, secs: (now() - t0) / 1000 };
-        } catch (e) {
-          return { p, err: (e as Error).message, secs: 0 };
-        }
-      }),
-    );
-    for (const d of drafts) {
-      if ("err" in d) {
-        await status(`${d.p}'s agent did not answer (${String(d.err).slice(0, 80)}).`);
+    // One after another: each assistant sees what the others just said, and the model is never asked
+    // more than once at the same moment (providers often allow only one or two requests at a time).
+    const drafts: { p: string; secs: number }[] = [];
+    for (const p of people) {
+      let r: Turn;
+      try {
+        r = p === name ? await peer.turn({ phase, session }) : await peerCall<Turn>(p, "/peer/turn", { phase, session });
+      } catch (e) {
+        await status(`${p}'s agent did not answer (${String((e as Error).message).slice(0, 80)}).`);
         continue;
       }
-      const r = d.r;
-      if (r.withheld) await publish({ kind: "withheld", from: d.p, reason: "its guard stopped a message that touched something private", at: now() });
+      drafts.push({ p, secs: (now() - t0) / 1000 });
+      if (r.withheld) await publish({ kind: "withheld", from: p, reason: "its guard stopped a message that touched something private", at: now() });
       else if (r.text) {
-        await publish({ kind: "chat", msg: { from: d.p, text: r.text, suggest: r.suggest, custom: r.custom, ...(r.nosy ? { nosy: true } : {}), at: now() } });
+        await publish({ kind: "chat", msg: { from: p, text: r.text, suggest: r.suggest, custom: r.custom, ...(r.nosy ? { nosy: true } : {}), at: now() } });
         out.suggest.push(...(r.suggest ?? []));
-        out.custom.push(...(r.custom ?? []).map((c) => ({ ...c, custom: true, by: d.p })));
+        out.custom.push(...(r.custom ?? []).map((c) => ({ ...c, custom: true, by: p })));
       }
     }
-    if (phase === "open") await status(`All ${people.length} agents answered in ${Math.max(...drafts.map((d) => d.secs)).toFixed(1)}s.`);
+    if (phase === "open") await status(`All ${drafts.length} agents answered in ${Math.max(0, ...drafts.map((d) => d.secs)).toFixed(1)}s.`);
     return out;
   }
 
