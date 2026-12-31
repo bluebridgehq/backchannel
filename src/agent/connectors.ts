@@ -84,6 +84,23 @@ export function makeClients(pf: Platform, env = process.env) {
     return { id: data.entries[0].id };
   }
 
+  /** Replace a file's content. Box keeps the old content as an earlier version. */
+  async function boxNewVersion(fileId: string, name: string, content: string, mime = "text/markdown"): Promise<{ id: string }> {
+    const fd = new FormData();
+    fd.set("attributes", JSON.stringify({ name }));
+    fd.set("file", new Blob([content], { type: mime }), name);
+    const r = await pf.gateway(c.providers.box, c.ids.box, `/upload/files/${fileId}/content`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return { id: ((await r.json()) as { entries: { id: string }[] }).entries[0].id };
+  }
+
+  /** How many versions Box holds for a file, the current one included. */
+  async function boxVersionCount(fileId: string): Promise<number> {
+    const r = await pf.gateway(c.providers.box, c.ids.box, `/2.0/files/${fileId}/versions`);
+    if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return ((await r.json()) as { total_count: number }).total_count + 1;
+  }
+
   async function boxList(folderId: string): Promise<{ id: string; name: string }[]> {
     const r = await pf.gateway(c.providers.box, c.ids.box, `/2.0/folders/${folderId}/items`);
     if (!r.ok) throw new Error(`box ${r.status}: ${(await r.text()).slice(0, 200)}`);
@@ -127,7 +144,7 @@ export function makeClients(pf: Platform, env = process.env) {
     return { bytes: new Uint8Array(await r.arrayBuffer()), mime: r.headers.get("content-type") ?? "audio/mpeg" };
   }
 
-  return { chat, boxUpload, boxList, boxRead, pineconeUpsert, pineconeSearch, listen, speak, conn: c };
+  return { chat, boxUpload, boxNewVersion, boxVersionCount, boxList, boxRead, pineconeUpsert, pineconeSearch, listen, speak, conn: c };
 }
 
 export type Clients = ReturnType<typeof makeClients>;

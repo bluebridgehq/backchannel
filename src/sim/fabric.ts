@@ -94,7 +94,7 @@ export async function startFabric(opts: FabricOptions) {
 
   // ----- mock Box -----
   const boxFile = join(root, "box.json");
-  type BoxFile = { id: string; name: string; content: string; folder: string; at: number };
+  type BoxFile = { id: string; name: string; content: string; folder: string; at: number; versions?: { content: string; at: number }[] };
   const box: { files: BoxFile[] } = existsSync(boxFile) ? JSON.parse(readFileSync(boxFile, "utf8")) : { files: [] };
   const saveBox = () => writeFileSync(boxFile, JSON.stringify(box, null, 1));
   for (const f of opts.boxSeed ?? []) {
@@ -225,6 +225,23 @@ export async function startFabric(opts: FabricOptions) {
         res.writeHead(200, { "content-type": "text/plain" });
         return res.end(f.content);
       }
+      if ((m = p.match(/^\/2\.0\/files\/([^/]+)\/versions$/))) {
+        const f = box.files.find((x) => x.id === m![1]);
+        if (!f) return json(res, 404, { type: "error", code: "not_found" });
+        const old = f.versions ?? [];
+        return json(res, 200, { total_count: old.length, entries: old.map((v, i) => ({ type: "file_version", id: `${f.id}-v${i + 1}`, modified_at: new Date(v.at).toISOString() })) });
+      }
+      if ((m = p.match(/^\/upload\/files\/([^/]+)\/content$/)) && req.method === "POST" && m[1] !== "content") {
+        const f = box.files.find((x) => x.id === m![1]);
+        if (!f) return json(res, 404, { type: "error", code: "not_found" });
+        const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] ?? "" }, body }).formData();
+        f.versions = [...(f.versions ?? []), { content: f.content, at: f.at }];
+        f.content = await (form.get("file") as File).text();
+        f.at = Date.now();
+        saveBox();
+        note("box", `new version ${opts.boxFolders[f.folder]}/${f.name} (${f.versions.length + 1} versions)`);
+        return json(res, 201, { total_count: 1, entries: [{ type: "file", id: f.id, name: f.name }] });
+      }
       if (p === "/upload/files/content" && req.method === "POST") {
         const form = await new Request("http://x", { method: "POST", headers: { "content-type": req.headers["content-type"] ?? "" }, body }).formData();
         const attrs = JSON.parse(String(form.get("attributes")));
@@ -289,6 +306,15 @@ export async function startFabric(opts: FabricOptions) {
       const body = await readBody(req);
 
       if (url.pathname === "/fabric/log") return json(res, 200, log);
+      if (url.pathname === "/fabric/box" && req.method === "POST") {
+        // A person saving a file through Box's own app, not through an assistant.
+        const f = JSON.parse(body.toString() || "{}") as { folder: string; name: string; content: string };
+        if (!(f.folder in opts.boxFolders)) return json(res, 404, { error: "no such folder" });
+        const file: BoxFile = { id: "file_" + randomBytes(5).toString("hex"), name: f.name, content: f.content, folder: f.folder, at: Date.now() };
+        box.files.push(file);
+        saveBox();
+        return json(res, 201, file);
+      }
       if (url.pathname === "/fabric/box") return json(res, 200, box.files.map((f) => ({ ...f, folderName: opts.boxFolders[f.folder] })));
       if (url.pathname === "/fabric/pinecone") return json(res, 200, Object.fromEntries([...pine].map(([k, v]) => [k, [...v.values()]])));
       if (url.pathname === "/fabric/sprites") return json(res, 200, [...live.values()].map((l) => ({ name: l.spec.name, port: l.port, forkOf: l.forkOf, labels: l.spec.labels })));
