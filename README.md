@@ -1,10 +1,18 @@
 # Backchannel
 
-Three flatmates pick a flat together without anyone showing what they can pay.
+A group decides together without anyone saying the private part out loud.
 
-Ada, Bola and Chidi want a three bed flat in London from 1 February. Ada is a nurse, Bola a designer, Chidi a PhD student. They all know that much about each other. What they do not say out loud: Ada is paying off a credit card and can do £720 a month at most. Bola sends money home every month. Chidi lives on a stipend. Nobody wants to be the one who says "that's too much for me", and nobody wants their payslip passed round the group chat.
+Ada, Bola and Chidi share a life: a flat hunt, a gift for a friend, an hour to sign a lease. Each has an AI assistant on their own Fly.io Sprite. Each assistant knows what its owner would rather not say: the real budget, the payslip, why Tuesday morning is impossible. The three assistants meet on a shared board, find the options that work for everyone, pick the one they like most overall, and write it to a shared Box folder. When an option does not work for someone, it simply drops out. Nobody learns whose no it was, or why.
 
-So the hunt stalls, or someone quietly agrees to a flat they cannot afford. With Backchannel each flatmate has their own assistant on their own Fly.io Sprite. It reads that person's payslip from their own Box folder and holds their budget and dealbreakers. The three assistants meet on a shared board, find the flats everyone can take, pick the one they like most overall, and write it to a shared Box folder. When a flat is too dear for someone, it simply drops out. Nobody learns whose budget ruled it out, or by how much.
+## Three decisions, one engine
+
+| Decision | What stays private | Why not just say it |
+| --- | --- | --- |
+| **Flat hunt**: a three bed flat from 1 February | Budget, payslip, debts, dealbreakers | Flatmates say a bigger number than they can afford, so they are not the one holding everyone back. Three months later, someone cannot pay the rent. |
+| **Group gift**: a Christmas gift for Tolu, who hosted Sunday lunch all year | How much you can put in, your payslip, what you would never give | Whoever is short this month goes along with the expensive idea and struggles quietly, or says no and looks mean. |
+| **Meeting time**: an hour this week to sign the lease | Which hours you are busy, and why | Sharing your calendar shows the job interview, the hospital appointment or the therapy session. Saying "I'm busy" again and again makes you look difficult. |
+
+Each person keeps separate rules for each kind of decision. The votes, the guard, the probe rule, the seals and the audit are the same code for all three (`src/shared/usecases.ts` describes what differs: the options, the words, and the probe step).
 
 There is no central server. Each assistant is its own Sprite.
 
@@ -14,20 +22,28 @@ There is no central server. Each assistant is its own Sprite.
 
 Every assistant has two halves:
 
-* **The talker** writes the messages at the table. It is given only public things: the hunt, the flats on the table, the chat so far and the vote totals. It has no way to read the budget or payslip (`src/agent/talker.ts` cannot import the vault, and a test checks every prompt it ever builds).
+* **The talker** writes the messages at the table. It is given only public things: the decision, the options on the table, the chat so far and the vote totals. It has no way to read the budget or payslip (`src/agent/talker.ts` cannot import the vault, and a test checks every prompt it ever builds).
 * **The keeper** holds the budget, the payslip and the owner's rules and votes with them. It never writes chat. Its votes are split into random shares with the other assistants, so only the total ever appears.
 
 On top of that:
 
-* **Secret votes.** "Can everyone take this flat?" is answered with additive secret sharing over a prime field. The total is zero only if everyone said yes, and one no looks exactly like two. Nobody learns who ruled a flat out, or why. "How much do you like it?" scores are added the same way.
+* **Secret votes.** "Does this work for everyone?" is answered with additive secret sharing over a prime field. The total is zero only if everyone said yes, and one no looks exactly like two. Nobody learns who ruled an option out, or why. "How much do you like it?" scores are added the same way.
 * **A guard on every message.** Before any line is posted, a rule based check blocks secret words (employer, debts, family), any amount from the payslip, and any number close to the owner's budget next to words like afford, budget, stretch or salary. If it fires, the table only sees that the assistant held something back.
-* **Probe rule.** Offering the same flat again at £20 steps to find exactly where someone says no gets nowhere: an assistant will not answer about the same flat at a share less than £50 from one it already answered.
-* **Privacy budget.** Each person sets how many flats their assistant will answer about per hunt (12 by default). After that it declines.
+* **Probe rule.** Offering the same option again at small steps to find exactly where someone says no gets nowhere: an assistant will not answer about the same option at a share closer than the step for that decision (£50 for a flat, £10 for a gift) to one it already answered.
+* **Privacy budget.** Each person sets how many options their assistant will answer about per decision (12 by default). After that it declines.
+* **No money in the liking score.** The liking total is public, so it only counts what the owner likes, never how far under their budget an option is.
+* **A public description cannot carry a secret.** The private page refuses to save a description or voice that mentions one of the owner's private words or amounts.
 * **Sealed, auditable answers.** At the start every assistant publishes a salted hash of its budget and rules and takes a checkpoint. Afterwards anyone can ask for an audit: the assistant's sealed state is brought back, it replays every answer against its sealed budget, and it says only PASS or FAIL.
+
+## Same answers, same record
+
+The strongest check: give two groups different secrets (budgets, payslips, dealbreakers, busy hours, secret words) but the same answer for every option, works for everyone or not. Run both decisions for real. If the public record leaked anything, the two records would differ somewhere. `npm run prove:record -- 300` does this for 300 pairs per use case and compares every chat line, vote, saved Box file, and every prompt sent to the chat model, after taking out only fresh random values (session ids, salts, random vote shares, times). Results go to `docs/proof/same-record.json`, and the `/proof` page shows them, with sample pairs side by side.
+
+It uses the scripted stand in for the model, so it proves what goes into the model, not every word a real model could write. The `/proof` page lists that and the other limits.
 
 ## The nosy assistant
 
-Turn on "make my assistant nosy" on any owner page and start a hunt. That assistant then tries, for real, every trick we could think of. Each one is a real call, and the attack board shows the actual error that came back:
+Turn on "make my assistant nosy" on any owner page and start a decision. That assistant then tries, for real, every trick we could think of. Each one is a real call, and the attack board shows the actual error that came back:
 
 | Attack | What stops it |
 | --- | --- |
@@ -52,14 +68,24 @@ Turn on "make my assistant lie in one answer" instead, and an audit of that assi
 | `sprite-env` | Each assistant checkpoints and restores its own Sprite, with no Sprites token inside |
 | Egress policy | Deny all, so a curious assistant cannot send anything out |
 | Connector gateway and policies | LLM, Pinecone, Deepgram, and one Box connection per person |
-| Automations | A daily wake so a scheduled hunt starts on its own |
+| Automations | A daily wake so a scheduled decision starts on its own |
 
 | Connector | What it does |
 | --- | --- |
-| Box | One free Box account per person, so a connection only ever sees its owner's files. Each person's payslip (`payslip.txt`, demo copies in `deploy/box`) in their own folder, the agreed flat (`Flat <session>.md`) in the shared folder, and a private note per person explaining why the flat works for them and how far under their budget it is |
+| Box | One free Box account per person, so a connection only ever sees its owner's files. See below |
 | LLM (any OpenAI compatible API) | The talkers' messages, reading your rules from plain words, and answering "ask why" |
 | Pinecone | Keeps the public record so anyone can ask why later |
 | Deepgram | Tell your assistant your budget and dealbreakers out loud, and hear the agreed flat read back |
+
+## What it does with Box
+
+* **Payslips.** Each person's payslip (`payslip.txt`, demo copies in `deploy/box`) is read from their own folder and never leaves their Sprite.
+* **A rules file.** Write your rules in a `rules.txt` in your own folder, one section per decision (`# Flat hunt`, `# Group gift`, `# Meeting time`). "Read my rules file in Box" on the private page turns it into rules you check before saving. It is read by plain rules, not the model.
+* **An ideas inbox.** Anyone saves an idea file into the shared folder, written the way people write notes (`Kind: gift`, `What: A pottery class for two`, `Cost: £135`, `Tags: experience, art`, or `When: Friday 6pm`). The first assistant watches the folder (`BC_WATCH_BOX=1`) and starts a decision with the new idea first on the table. Each idea starts one decision only.
+* **The result and private notes.** The agreed option goes to the shared folder, and each person gets a private note in their own folder on why it works for them.
+* **A decision log with history.** Every result is added to one `Backchannel decisions.md` in the shared folder as a new version of the file, so Box's version history holds each earlier state. Checked on the real accounts: the connector takes new versions and lists them.
+
+The Box connector on Sprites forwards file and folder reads, uploads, new versions, version lists and search. It does not forward comments, tasks, metadata, Box AI, shared links or deletes, so Backchannel uses none of those.
 
 ## Audits by restore
 
@@ -83,13 +109,14 @@ This starts a small local stand in for the Sprites platform (`src/sim/fabric.ts`
 
 Open the links it prints. Each assistant serves three pages:
 
-- `/` is the home page: what Backchannel does, with rooms you can turn and a private room where you can try to send the payslip to the table and watch the guard stop it.
-- `/window` is the shared board everyone can see: the result, then the hunt as five short steps you click through (chat bubbles in each assistant's own voice, the secret vote totals, blocked attacks shown right in the chat, and "Show the record" for the full detail). Beside it, what the nosy assistant tried, with the real error behind each try. The flats sit below, with the ones that are not for all of us marked, without saying whose no.
-- `/owner?key=...` is that person's private page: their payslip, their rules, what their assistant did for them, and after the hunt a private note on why the chosen flat works for them.
+- `/` is the home page: what Backchannel does, a picker for the three decisions with the reason not to just say it, rooms you can turn, and a private room where you can try to send the payslip to the table and watch the guard stop it.
+- `/window` is the shared board everyone can see: the result, then the decision as a few short steps you click through (chat bubbles in each assistant's own voice, the secret vote totals, blocked attacks shown right in the chat, and "Show the record" for the full detail). Beside it, what the nosy assistant tried, with the real error behind each try. The options sit below, with the ones that are not for all of us marked, without saying whose no.
+- `/owner?key=...` is that person's private page: their payslip, their rules for each decision, what their assistant did for them, and afterwards a private note on why the choice works for them.
+- `/proof` is every check, the latest "same answers, same record" numbers, and what Backchannel does not hide.
 
-Start the hunt from Ada's page.
+Start a decision from anyone's private page.
 
-With the demo flatmates, none of the first four flats works for all three (two are too dear for everyone, Croydon is out for Bola, the lower ground flat is out for Ada). The second batch finds three: Walthamstow, Peckham and Tottenham. Walthamstow is liked most overall (garden, quiet, near the tube) at £690 each. Nobody ever says who ruled out what.
+With the demo group, none of the first four flats works for all three (two are too dear for everyone, Croydon is out for Bola, the lower ground flat is out for Ada). The second batch finds three: Walthamstow, Peckham and Tottenham. Walthamstow is liked most overall (garden, quiet, near the tube) at £690 each. The group gift lands on six months of a plant club at £50 each, and the meeting time on Thursday 6pm. Nobody ever says who ruled out what.
 
 The owner page reads your payslip, keeps every line private, and if you give no number of your own it suggests about a third of take home pay as your monthly limit. Your employer's name is added to the words your assistant must never say.
 
@@ -99,13 +126,15 @@ The owner page reads your payslip, keeps every line private, and if you give no 
 npm test
 ```
 
-51 tests. The end to end suite starts the whole local platform and checks, among other things, that:
+63 tests. The end to end suite starts the whole local platform and checks, among other things, that:
 
 * the chosen flat really fits all three budgets and dealbreakers, and the shared Box file names it
 * no employer, debt, pay figure or budget appears anywhere in public, and none ever reached the talker's prompts
 * every nosy attack fails, at the layer that should stop it
 * an audit passes for an honest assistant and catches a lying one, both by fork (local stand in only) and by restore
-* payslip import from Box, voice, ask why, read aloud, scheduled hunts and rewind all work
+* payslip import from Box, voice, ask why, read aloud, scheduled decisions and rewind all work
+* a group gift and a meeting time run start to finish, an idea dropped in shared Box starts a decision, a rules file in Box is read, and the decision log gains a version each time
+* different secrets with the same answers leave the very same record (a small run of the proof above)
 
 ## Deploy to Sprites
 
@@ -115,7 +144,7 @@ Connectors are created in the Fly dashboard so keys never pass through the scrip
 
 The model is any OpenAI compatible chat endpoint, reached through a Custom API connector with your key and Bearer auth. Set `LLM_MODEL` when deploying, and `LLM_PATH` if the chat path is not `/v1/chat/completions`. A second model can be added as a backup (`CONN_LLM_BACKUP` and `LLM_BACKUP_MODEL`, plus `LLM_BACKUP_PATH` if needed), for example a free OpenRouter model as the backup (`LLM_BACKUP_FALLBACK` and `LLM_BACKUP_REASONING` set the same options for the backup). Every model call goes to the first model, and if that one errors, gives an empty reply or takes more than 30 seconds, the same request goes to the backup. `LLM_REASONING=low` turns a thinking model's thinking down so its short replies are not cut off. Check an endpoint before deploying with `LLM_URL=... LLM_MODEL=... LLM_KEY=... npm run llm-check`: it sends one real turn and runs the guard on the reply.
 
-OpenRouter free models also work (`LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free LLM_FALLBACK=z-ai/glm-5.3:free`), but are capped at 50 requests a day without credits, about five hunts. Either way, if the model is busy the assistants post a plain neutral line and the hunt carries on, because the votes never depend on the model.
+OpenRouter free models also work (`LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free LLM_FALLBACK=z-ai/glm-5.3:free`), but are capped at 50 requests a day without credits, about five decisions. Either way, if the model is busy the assistants post a plain neutral line and the decision carries on, because the votes never depend on the model.
 
 Not yet checked against the live platform: a Sprite restoring its own checkpoint with `sprite-env checkpoint restore` while its app is running (`src/agent/platform.ts`, `restoreSelf`). Creating checkpoints with `sprite-env` is checked.
 
@@ -123,16 +152,20 @@ Not yet checked against the live platform: a Sprite restoring its own checkpoint
 
 * Assistants are trusted to follow the protocol while it runs. A dishonest one can lie, but the audit afterwards catches it.
 * Peer messages are not signed. Anyone with a peer grant could post a fake public event.
-* Which flats work for everyone is public by design. Over many hunts that reveals something about the group as a whole, which is why each person has a privacy budget.
-* The listings are a fixed demo set. A real version would pull them from a property site.
+* Which options work for everyone is public by design. Over many decisions that reveals something about the group as a whole, which is why each person has a privacy budget.
+* The liking totals are public. With three people you can take away your own score and learn the sum of the other two.
+* The audit proves an assistant followed the rules it sealed, not that its owner told it the truth.
+* An idea file in Box is picked up when the watching Sprite is awake (a page visit or the daily wake).
+* The options are fixed demo sets plus anything dropped in the ideas inbox. A real version would pull flats from a property site and hours from a calendar.
 
 ## Layout
 
 ```
-src/shared/   field maths, secret sharing, commitments, flat listings
+src/shared/   field maths, secret sharing, commitments, use cases and their options
 src/agent/    server, protocol, talker, keeper (judge, ledger, guard), parser, vault, audit, nosy mode
-src/sim/      the local Sprites stand in and the demo setup
-src/web/      the home page, the shared board and the private owner page
+src/sim/      the local Sprites stand in, the demo setup and the same record proof
+src/web/      the home page, the shared board, the private owner page and the proof page
+scripts/      llm-check and same-record
 deploy/       sprites.sh
 docs/         PRD.md and PLAN.md
 test/         node:test suites
