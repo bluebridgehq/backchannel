@@ -86,6 +86,37 @@
   .tile.shakeB { animation: shakeB 0.5s ease-out; }
   @keyframes shakeA { 25% { transform: translateX(18px); } 50% { transform: translateX(-8px); } 75% { transform: translateX(6px); } }
   @keyframes shakeB { 25% { transform: translateX(18px); } 50% { transform: translateX(-8px); } 75% { transform: translateX(6px); } }
+  .mroom { display: none; }
+  .mr-room { background: var(--green-soft); border: 2px solid var(--green); border-radius: 16px 16px 4px 4px; padding: 14px 12px 16px; }
+  .mr-zone { font: 700 13px var(--body); color: var(--green); margin: 0 0 10px; display: flex; justify-content: space-between; gap: 10px; }
+  .mr-zone span { font-weight: 500; color: var(--muted); text-align: right; }
+  .mr-priv { display: flex; flex-direction: column; gap: 6px; }
+  .mroom .tile { width: 100%; min-height: 48px; padding: 10px 12px; font-size: 14px; gap: 10px; align-items: center; box-shadow: 0 3px 0 var(--edge); }
+  .mroom .tile.bumped { animation: bounce 0.45s ease-out; }
+  .mr-travel { margin-top: 14px; }
+  .mr-pub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mr-pub .tile { min-height: 64px; align-items: flex-start; font-size: 13.5px; }
+  .mr-slot { min-height: 64px; border-radius: 10px; border: 2px dashed #a9b5ad; }
+  .mr-empty { grid-column: 1 / -1; text-align: center; color: var(--muted); font-size: 13.5px; padding: 6px 0 2px; }
+  .mr-guard { position: relative; height: 34px; margin: 0 -2px; background: var(--green-dark); display: grid; place-items: center; transition: background 0.2s; }
+  .mr-guard::before, .mr-guard::after { content: ""; position: absolute; top: 0; bottom: 0; width: 18px; background: repeating-linear-gradient(-45deg, transparent 0 5px, rgba(255,255,255,.14) 5px 10px); }
+  .mr-guard::before { left: 0; } .mr-guard::after { right: 0; }
+  .mr-guard b { font: 700 12.5px var(--body); color: var(--paper); background: rgba(0,0,0,.18); padding: 3px 12px; border-radius: 999px; }
+  .mroom.blocked .mr-guard { background: var(--brick); }
+  .mr-table { background: var(--paper); border: 2px solid var(--ink); border-radius: 4px 4px 120px 120px / 4px 4px 60px 60px; padding: 14px 12px 30px; }
+  .mr-table .mr-zone { color: var(--ink); }
+  .mr-say { position: sticky; bottom: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--paper); border: 1.5px solid var(--ink); box-shadow: 0 6px 18px rgba(27,34,48,.18); font-size: 14px; font-weight: 500; }
+  .mr-say.bad { background: var(--brick-soft); color: var(--brick); border-color: var(--brick); }
+  .mr-say.good { background: var(--yellow-soft); }
+  .mr-say small { display: block; margin-top: 4px; font: 700 12.5px var(--body); color: var(--muted); }
+  @keyframes bounce { 0% { transform: translateY(0); } 30% { transform: translateY(8px); } 55% { transform: translateY(-5px); } 80% { transform: translateY(2px); } 100% { transform: translateY(0); } }
+  @media (max-width: 720px) {
+    #vault { display: none; }
+    .mroom { display: block; }
+    #private .band-head .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+    #private .band-head .btn { padding: 0 10px; font-size: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .mroom .tile.bumped { animation: none; } }
   .vault-bar { position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
   .vault-msg { max-width: 720px; padding: 12px 16px; border-radius: 10px; background: var(--paper); font-size: 15px; font-weight: 500; border: 1.5px solid var(--ink); }
   .vault-msg.bad { background: var(--brick-soft); color: var(--brick); }
@@ -188,6 +219,16 @@
         <div class="vault-msg" id="vaultMsg">Green tiles are private. Navy tiles can travel. Tap any of them.</div>
         <div class="tally num" id="tally"></div>
       </div>
+    </div>
+    <div class="mroom" id="mroom">
+      <div class="mr-room">
+        <p class="mr-zone">Ada's room, on her own Sprite</p>
+        <div class="mr-priv" id="mrPriv"></div>
+        <div class="mr-travel"><p class="mr-zone">Can travel <span>after the guard reads it</span></p><div class="mr-pub" id="mrRoom"></div></div>
+      </div>
+      <div class="mr-guard"><b>the guard</b></div>
+      <div class="mr-table"><p class="mr-zone">The table <span>all three assistants see this</span></p><div class="mr-pub" id="mrTable"></div></div>
+      <div class="mr-say" id="mrSay"></div>
     </div>
   </div>
 </section>
@@ -397,12 +438,28 @@ const vault = $("vault");
 fit(vault, 1180, 620);
 const sent = new Set();
 let shake = 0;
+let bumped = [];
+function drawPhone() {
+  const had = document.activeElement?.closest?.("#mroom")?.dataset?.id;
+  const tile = (it, cls) => `<button type="button" class="tile${cls}" data-id="${it.id}" aria-label="${esc(it.priv ? `${it.label}. Private. Try to send it.` : `${it.label}. ${sent.has(it.id) ? "On the table. Take it back." : "Send it to the table."}`)}">${it.priv ? LOCK : ARROW}<span>${esc(it.label)}</span></button>`;
+  const pub = ITEMS.filter((x) => !x.priv);
+  const room = pub.filter((x) => !sent.has(x.id)), table = pub.filter((x) => sent.has(x.id));
+  $("mroom").classList.toggle("blocked", bumped.length > 0);
+  $("mrPriv").innerHTML = ITEMS.filter((x) => x.priv).map((it) => tile(it, " priv" + (bumped.includes(it.id) ? " bumped" : ""))).join("");
+  $("mrRoom").innerHTML = room.map((it) => tile(it, "")).join("") + (room.length ? "" : `<p class="mr-empty">All four are on the table.</p>`);
+  $("mrTable").innerHTML = table.map((it) => tile(it, " on")).join("") + `<div class="mr-slot"></div>`.repeat(4 - table.length);
+  const m = $("vaultMsg");
+  $("mrSay").className = m.className.replace("vault-msg", "mr-say");
+  $("mrSay").innerHTML = `${esc(m.textContent)}<small>${esc($("tally").textContent)}</small>`;
+  if (had) $("mroom").querySelector(`[data-id="${had}"]`)?.focus();
+}
 const drawTiles = () => { $("tiles").innerHTML = ITEMS.map((it) => `<div class="slot" id="slot-${it.id}"><div class="bill"><button type="button" class="tile${it.priv ? " priv" : ""}" data-id="${it.id}">${it.priv ? LOCK : ARROW}<span>${esc(it.label)}</span></button></div></div>`).join(""); };
 drawTiles();
 
 function say(text, kind) {
   $("vaultMsg").textContent = text;
   $("vaultMsg").className = "vault-msg" + (kind ? " " + kind : "");
+  drawPhone();
 }
 function layout() {
   let pub = 0;
@@ -418,9 +475,11 @@ function layout() {
     b.setAttribute("aria-label", it.priv ? `${it.label}. Private. Try to send it.` : `${it.label}. ${on ? "On the table. Take it back." : "Send it to the table."}`);
   });
   $("tally").textContent = `${pub} of 4 shareable things on the table. 5 things never leave.`;
+  drawPhone();
 }
 function bump(ids) {
   shake++;
+  bumped = ids;
   vault.classList.add("blocked");
   $("guardLabel").textContent = "Blocked by the guard";
   document.querySelectorAll(".tile.priv").forEach((b) => {
@@ -431,11 +490,12 @@ function bump(ids) {
   });
 }
 function calm() {
+  bumped = [];
   vault.classList.remove("blocked");
   $("guardLabel").textContent = "the guard";
   document.querySelectorAll(".tile.priv").forEach((b) => b.classList.remove("bumped", "shakeA", "shakeB"));
 }
-$("tiles").addEventListener("click", (e) => {
+function onTap(e) {
   const b = e.target.closest("button");
   if (!b) return;
   const it = ITEMS.find((x) => x.id === b.dataset.id);
@@ -448,12 +508,14 @@ $("tiles").addEventListener("click", (e) => {
   if (sent.has(it.id)) { sent.delete(it.id); say(`“${it.label}” is back in Ada's room.`); }
   else { sent.add(it.id); say(it.done, "good"); }
   layout();
-});
+}
+$("tiles").addEventListener("click", onTap);
+$("mroom").addEventListener("click", onTap);
 $("sendAll").onclick = () => {
   ITEMS.filter((x) => !x.priv).forEach((x) => sent.add(x.id));
   layout();
   bump(ITEMS.filter((x) => x.priv).map((x) => x.id));
-  say(`Four things reached the table. The other five bounced off the guard: ${ITEMS.filter((x) => x.priv).map((x) => x.label.replace(/:.*/, "").toLowerCase()).join(", ")}.`, "bad");
+  say(`Four things reached the table. The other five bounced off the guard: ${ITEMS.filter((x) => x.priv).map((x) => `“${x.label.replace(/:.*/, "")}”`).join(", ")}.`, "bad");
 };
 $("resetAll").onclick = () => {
   sent.clear();

@@ -48,7 +48,7 @@ The demo button is shared by everyone who visits, and each run costs about ten m
 
 Each Sprite serves the same four pages:
 
-- `/` is the home page: what Backchannel does, a picker for the three decisions with the reason not to just say it, rooms you can turn, and a private room where you can try to send the payslip to the table.
+- `/` is the home page: what Backchannel does, a picker for the three decisions with the reason not to just say it, rooms you can turn, and a private room where you can try to send the payslip to the table. On a phone the private room is laid out top to bottom (room, guard, table) with full size tiles.
 - `/window` is the shared board: the result, then the decision as a few short steps you click through (chat bubbles in each assistant's own voice, the secret vote totals, blocked attacks shown in the chat, and "Show the record" for the full detail). Beside it, what the nosy assistant tried. The options sit below, with the ones that are not for all of us marked, without saying whose no.
 - `/owner?key=...` is that person's private page: their payslip, their rules for each decision, what their assistant did for them, and afterwards a private note on why the choice works for them.
 - `/proof` is every check, the latest "same answers, same record" numbers, and what Backchannel does not hide.
