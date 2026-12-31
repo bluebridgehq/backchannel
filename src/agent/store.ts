@@ -1,5 +1,5 @@
 /** Public log (the same on every agent) and the private vote log (only this agent). */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Event, Listing } from "../shared/types.ts";
 import type { Kind } from "../shared/usecases.ts";
@@ -21,14 +21,38 @@ export function openStore(dir: string) {
   mkdirSync(dir, { recursive: true });
   const pub = join(dir, "public.jsonl");
   const votes = join(dir, "votes.jsonl");
+  const hist = join(dir, "history");
+  const KEEP = 30;
   const readLines = <T>(f: string): T[] => (existsSync(f) ? readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as T) : []);
   return {
     events: () => readLines<Event>(pub),
     append(e: Event) {
       appendFileSync(pub, JSON.stringify(e) + "\n");
     },
+    /** Starts a new public log. The old one is kept in history/ so the board can still show it. */
     reset() {
+      const first = readLines<Event>(pub)[0];
+      if (first?.kind === "session" && /^[a-z0-9]+$/.test(first.session)) {
+        mkdirSync(hist, { recursive: true });
+        copyFileSync(pub, join(hist, `${first.session}.jsonl`));
+        const old = readdirSync(hist).sort((a, b) => statSync(join(hist, b)).mtimeMs - statSync(join(hist, a)).mtimeMs).slice(KEEP);
+        for (const f of old) rmSync(join(hist, f));
+      }
       writeFileSync(pub, "");
+    },
+    /** Earlier decisions, newest first. */
+    history(): Event[][] {
+      if (!existsSync(hist)) return [];
+      return readdirSync(hist)
+        .filter((f) => f.endsWith(".jsonl"))
+        .map((f) => readLines<Event>(join(hist, f)))
+        .filter((ev) => ev[0]?.kind === "session")
+        .sort((a, b) => (b[0] as { at: number }).at - (a[0] as { at: number }).at);
+    },
+    past(session: string): Event[] | null {
+      if (!/^[a-z0-9]+$/.test(session)) return null;
+      const f = join(hist, `${session}.jsonl`);
+      return existsSync(f) ? readLines<Event>(f) : null;
     },
     votes: () => readLines<VoteRecord>(votes),
     addVote(v: VoteRecord) {

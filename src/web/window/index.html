@@ -12,6 +12,12 @@
   header h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.05; letter-spacing: -0.02em; max-width: 760px; }
   header p { color: var(--muted); max-width: 640px; }
   .where { font-size: 13px; color: var(--muted); }
+  .past { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+  .past button { border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 6px 14px; font: 600 14px var(--body); cursor: pointer; }
+  .past button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .past button .tag { margin-left: 6px; font-size: 12px; color: var(--brick); }
+  .past button[aria-pressed="true"] .tag { color: var(--yellow); }
+  .pastnote { background: var(--yellow-soft); border: 1.5px solid var(--yellow); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
   .desks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   @media (max-width: 820px) { .desks { grid-template-columns: 1fr; } }
   .desk { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; display: flex; gap: 14px; align-items: center; transition: box-shadow 0.3s; }
@@ -137,6 +143,9 @@
       <span class="where" id="where"></span>
     </div>
   </header>
+
+  <nav class="past" id="past" aria-label="Decisions on this board" hidden></nav>
+  <p class="pastnote" id="pastnote" hidden>This is an earlier decision. <a href="#" id="toLatest">Back to the latest one</a></p>
 
   <section class="desks" id="desks" aria-label="The assistants"></section>
 
@@ -470,17 +479,36 @@ function speaking(from) {
   speaking.t = setTimeout(() => d.classList.remove("speaking"), 4000);
 }
 
-async function boot() {
-  const st = await (await fetch("/window/state")).json();
+let es = null, showing = "";
+async function boot(session = "") {
+  es?.close(); es = null;
+  const st = await (await fetch("/window/state" + (session ? "?session=" + encodeURIComponent(session) : ""))).json();
+  showing = st.past ? st.session : "";
   people = st.people;
   drawDesks();
   $("where").textContent = st.platform === "sprites" ? `Served live from the Sprite ${st.sprite}` : `Running locally as ${st.sprite}`;
   st.events.forEach((e) => apply(e, false));
   if (pending) { cancelAnimationFrame(pending); pending = 0; }
   drawStory(); drawAttacks();
-  const es = new EventSource("/window/events?from=" + st.events.length);
-  es.onmessage = (m) => apply(JSON.parse(m.data), true);
+  $("pastnote").hidden = !st.past;
+  $("askOpen").hidden = st.past;
+  if (st.past) { $("speak").hidden = true; $("askForm").hidden = true; }
+  drawPast();
+  if (st.past) return;
+  es = new EventSource("/window/events?from=" + st.events.length);
+  es.onmessage = (m) => { const e = JSON.parse(m.data); apply(e, true); if (e.kind === "session" || e.kind === "confirmed") drawPast(); };
 }
+
+async function drawPast() {
+  const list = await (await fetch("/window/list")).json().catch(() => []);
+  $("past").hidden = list.length < 2;
+  const when = (t) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const title = { flat: "Flat hunt", gift: "Group gift", meeting: "Meeting time" };
+  $("past").innerHTML = `<span>Decisions on this board:</span>` + list.map((d) =>
+    `<button type="button" data-past="${d.latest ? "" : esc(d.session)}" aria-pressed="${(d.latest && !showing) || d.session === showing}">${title[d.kind] ?? "Decision"}, ${when(d.at)}${d.latest ? " (latest)" : ""}${d.nosy ? `<span class="tag">nosy</span>` : ""}</button>`).join("");
+}
+$("past").addEventListener("click", (ev) => { const b = ev.target.closest("[data-past]"); if (b) boot(b.dataset.past); });
+$("toLatest").onclick = (ev) => { ev.preventDefault(); boot(""); };
 
 const pick = (i) => { view.sel = i; view.follow = i === buildSteps().length - 1; drawStory(); };
 $("steps").addEventListener("click", (ev) => { const b = ev.target.closest("[data-step]"); if (b) pick(Number(b.dataset.step)); });

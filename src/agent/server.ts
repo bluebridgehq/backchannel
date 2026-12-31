@@ -140,8 +140,9 @@ const peerServer = createServer(async (req, res) => {
 
 // ---------------------------------------------------------------- http service (public)
 
-function windowState() {
-  const events = store.events();
+function windowState(session?: string | null) {
+  const past = session ? store.past(session) : null;
+  const events = past ?? store.events();
   const st = publicState(events);
   return {
     me: name,
@@ -151,9 +152,23 @@ function windowState() {
     session: st.session,
     kind: st.kind,
     goal: st.goal,
-    running: agent.isRunning(),
+    running: !past && agent.isRunning(),
+    past: !!past,
     events,
   };
+}
+
+/** The board's list of decisions: the current one first, then earlier ones. */
+function decisionList() {
+  const sum = (events: Event[], latest: boolean) => {
+    const st = publicState(events);
+    const conf = events.findLast((e) => e.kind === "confirmed");
+    const nosy = events.some((e) => e.kind === "attack");
+    const at = (events[0] as { at?: number })?.at ?? 0;
+    return { session: st.session, kind: st.kind, goal: st.goal, at, latest, nosy, done: !!conf };
+  };
+  const now = store.events();
+  return [...(publicState(now).session ? [sum(now, true)] : []), ...store.history().map((ev) => sum(ev, false))];
 }
 
 function ownerOk(req: IncomingMessage, url: URL) {
@@ -172,7 +187,8 @@ const httpServer = createServer(async (req, res) => {
     if (p === "/proof") return serveFile(res, "proof/index.html");
     if (p === "/proof/data") return send(res, 200, proofData());
     if (p.startsWith("/static/")) return serveFile(res, p.slice(8));
-    if (p === "/window/state") return send(res, 200, windowState());
+    if (p === "/window/state") return send(res, 200, windowState(url.searchParams.get("session")));
+    if (p === "/window/list") return send(res, 200, decisionList());
     if (p === "/window/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
       res.write(": hi\n\n");
