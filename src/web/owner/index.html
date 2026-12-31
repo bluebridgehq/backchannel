@@ -44,6 +44,12 @@
   #max { width: 100px; font-weight: 600; font-size: 18px; }
   fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 12px; background: var(--ground); width: fit-content; max-width: 100%; }
+  .pick button { min-height: 40px; padding: 0 14px; border-radius: 8px; border: 0; background: none; color: var(--ink); font: 600 14px var(--body); cursor: pointer; }
+  .pick button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+  .pick button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  .pick button small { font-weight: 500; opacity: 0.75; margin-left: 4px; }
+  .whynote { font-size: 14px; color: var(--soft); border-left: 4px solid var(--yellow); padding-left: 12px; }
   .chip { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font-size: 14px; cursor: pointer; }
   .chip input { margin: 0; accent-color: var(--brick); }
   .chip:has(input:checked) { border-color: var(--brick); background: var(--brick-soft); color: var(--brick); }
@@ -106,6 +112,7 @@
     <div class="links">
       <a href="/">How it works</a>
       <a href="/window">The shared board</a>
+      <a href="/proof">Proof</a>
       <a href="/owner" aria-current="page">My private page</a>
     </div>
   </nav>
@@ -148,37 +155,40 @@
           <section class="panel big" aria-labelledby="h-rules">
             <div>
               <h2 id="h-rules">Your rules</h2>
-              <p class="sub">Say them the way you would to a friend. Your assistant reads them back so you can check.</p>
+              <p class="sub">Say them the way you would to a friend. Your assistant reads them back so you can check. You keep separate rules for each kind of decision.</p>
             </div>
+            <div class="pick" role="tablist" aria-label="Which decision these rules are for" id="kindPick"></div>
+            <p class="whynote" id="kindWhy"></p>
             <label class="lbl" for="say">In your own words</label>
-            <textarea class="field" id="say" rows="3" placeholder="I can pay up to £720 a month. No basements, I work nights. I'd love somewhere quiet near the tube. Never mention my credit card."></textarea>
+            <textarea class="field" id="say" rows="3"></textarea>
             <div class="btns">
               <button class="btn" type="button" id="read">Read it back to me</button>
+              <button class="btn quiet" type="button" id="boxRules">Read my rules file in Box</button>
               <button class="btn quiet" type="button" id="mic"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Say it out loud</span></button>
               <span class="msg" id="sayMsg" aria-live="polite"></span>
             </div>
 
             <form class="sheet" id="sheet">
               <div class="pair">
-                <div>
-                  <label class="lbl" for="maxShare">The most you'll pay each month, as your share</label>
-                  <div class="money"><span aria-hidden="true">£</span><input class="field num" id="maxShare" type="number" min="100" max="10000" step="10" inputmode="numeric"></div>
-                  <span class="hint">Sealed at the start of each hunt. Never sent anywhere.</span>
+                <div id="moneyBox">
+                  <label class="lbl" for="maxShare" id="maxLbl">The most you'll pay each month, as your share</label>
+                  <div class="money"><span aria-hidden="true">£</span><input class="field num" id="maxShare" type="number" min="5" max="10000" step="5" inputmode="numeric"></div>
+                  <span class="hint">Sealed at the start of each decision. Never sent anywhere.</span>
                 </div>
                 <div>
-                  <label class="lbl" for="max">Flats it will answer about per hunt</label>
+                  <label class="lbl" for="max" id="answersLbl">Flats it will answer about per decision</label>
                   <input class="field num" id="max" type="number" min="4" max="40" inputmode="numeric">
                   <span class="hint">After that it stops answering, so nobody can learn your number by asking again and again.</span>
                 </div>
               </div>
               <fieldset>
-                <legend class="lbl">Dealbreakers: it says no to any flat with these</legend>
+                <legend class="lbl" id="dealLbl">Dealbreakers: it says no to any flat with these</legend>
                 <div class="chips" id="deal"></div>
               </fieldset>
               <fieldset>
                 <legend class="lbl">What you like, from rather not to love it</legend>
                 <div class="likes" id="prefs"></div>
-                <details class="more"><summary>Areas you like or would rather avoid</summary><div class="likes" id="areaPrefs"></div></details>
+                <details class="more" id="areaMore"><summary>Areas you like or would rather avoid</summary><div class="likes" id="areaPrefs"></div></details>
               </fieldset>
               <div class="pair">
                 <div>
@@ -211,10 +221,10 @@
 
         <aside>
           <section class="panel navy" aria-labelledby="h-start">
-            <h2 id="h-start">Start the hunt</h2>
-            <label for="goal">What are you looking for?</label>
-            <input class="field" id="goal" type="text" value="A three bed flat in London for the three of us, from 1 February">
-            <button class="btn yellow" type="button" id="start">Start the hunt</button>
+            <h2 id="h-start">Start a decision</h2>
+            <label for="goal" id="goalLbl">What are you looking for?</label>
+            <input class="field" id="goal" type="text" value="">
+            <button class="btn yellow" type="button" id="start">Start</button>
             <p class="msg" id="startMsg" aria-live="polite"></p>
             <label for="when">Or let your assistant start it at a set time, even while your laptop is shut</label>
             <div class="later">
@@ -249,7 +259,7 @@
             <label class="tog"><input type="checkbox" id="askMe">Ask me before the final yes</label>
             <details>
               <summary>Go back to an earlier point</summary>
-              <p class="hint" style="margin-top:8px">Every seal and every agreed flat is a saved checkpoint on your Sprite.</p>
+              <p class="hint" style="margin-top:8px">Every seal and every agreed result is a saved checkpoint on your Sprite.</p>
               <div class="btns">
                 <label class="sr" for="ckpt">Checkpoint</label>
                 <select class="field" id="ckpt"></select>
@@ -265,7 +275,7 @@
 
   <div class="locked" id="locked" hidden>
     <h1>This page belongs to someone else</h1>
-    <p class="muted">Each flatmate has their own private page on their own Sprite. Open the link your assistant gave you. It ends with your own key.</p>
+    <p class="muted">Each person has their own private page on their own Sprite. Open the link your assistant gave you. It ends with your own key.</p>
     <p><a href="/window">See the shared board instead</a></p>
   </div>
 </div>
@@ -280,7 +290,23 @@ const FEATURES = ["basement", "garden", "balcony", "near-tube", "near-train", "b
 const AREAS = ["hackney", "brixton", "croydon", "stratford", "walthamstow", "peckham", "shoreditch", "tottenham", "lewisham", "clapham"];
 const KEYS = [...FEATURES, ...AREAS];
 const NAMES = Object.fromEntries(KEYS.map((k) => [k, k[0].toUpperCase() + k.slice(1).replace(/-/g, " ")]));
-const BLANK = { maxShare: 900, dealbreakers: [], prefer: {}, money: [], maxAnswers: 12, secretWords: [] };
+const BLANKS = {
+  flat: { maxShare: 900, dealbreakers: [], prefer: {}, money: [], maxAnswers: 12, secretWords: [] },
+  gift: { maxShare: 50, dealbreakers: [], prefer: {}, money: [], maxAnswers: 12, secretWords: [] },
+  meeting: { maxShare: 0, dealbreakers: [], prefer: {}, money: [], maxAnswers: 12, secretWords: [] },
+};
+// What each decision lets you rule out and like. A busy hour is ruled out by its slot, so the reason never leaves.
+const GIFT_TAGS = ["experience", "travel", "home", "kitchen", "alcohol", "relax", "art", "plants", "music", "books"];
+const SLOTS = { "mon-am": "Monday 9am", "tue-am": "Tuesday 10am", "wed-eve": "Wednesday 6pm", "thu-pm": "Thursday 2pm", "thu-eve": "Thursday 6pm", "fri-am": "Friday 9am", "fri-pm": "Friday 1pm", "sat-am": "Saturday 11am" };
+const VOCAB = {
+  flat: { deal: KEYS, likes: FEATURES.filter((k) => k !== "basement"), areas: AREAS, dealLbl: "Dealbreakers: it says no to any flat with these", maxLbl: "The most you'll pay each month, as your share", say: "I can pay up to £720 a month. No basements, I work nights. I'd love somewhere quiet near the tube. Never mention my credit card." },
+  gift: { deal: GIFT_TAGS, likes: GIFT_TAGS, areas: [], dealLbl: "Never give: it says no to any gift like these", maxLbl: "The most you'll put in, as your share", say: "I can put in £60 at most. Nothing with alcohol. She'd love something for her flat, maybe plants or art. Never mention my overdraft." },
+  meeting: { deal: Object.keys(SLOTS), likes: ["morning", "afternoon", "evening", "in-person", "online"], areas: [], dealLbl: "Busy at: it says no to these hours and never says why", maxLbl: "", say: "I'm busy on Tuesday morning and Friday morning. Evenings suit me best. Never mention my hospital appointment." },
+};
+Object.assign(NAMES, Object.fromEntries(GIFT_TAGS.map((k) => [k, k[0].toUpperCase() + k.slice(1)])), SLOTS, { morning: "Mornings", afternoon: "Afternoons", evening: "Evenings", "in-person": "In person", online: "Video call" });
+let kind = "flat";
+const KIND = () => state?.kinds?.find((x) => x.kind === kind) ?? { kind, title: "Flat hunt", noun: "flat", plural: "flats", money: true, goal: "" };
+const rulesNow = () => (state?.rules ? state.rules[kind] : state?.constraints) ?? null;
 const PHASES = { A: "Can you take it?", B: "How much you like it", C: "Final yes" };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const gbp = (n) => (n < 0 ? "−" : "") + "£" + Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -305,13 +331,20 @@ $("slipTable").addEventListener("click", (e) => {
 });
 
 function fillSheet(c, via) {
-  c = { ...BLANK, ...c };
+  c = { ...BLANKS[kind], ...c };
+  const voc = VOCAB[kind], k = KIND();
+  $("moneyBox").hidden = !k.money;
+  $("maxLbl").textContent = voc.maxLbl;
+  $("answersLbl").textContent = `${cap(k.plural)} it will answer about per decision`;
+  $("dealLbl").textContent = voc.dealLbl;
+  $("say").placeholder = voc.say;
+  $("areaMore").hidden = !voc.areas.length;
   $("maxShare").value = c.maxShare;
   $("max").value = c.maxAnswers;
-  $("deal").innerHTML = KEYS.map((d) => `<label class="chip"><input type="checkbox" value="${d}" ${c.dealbreakers.includes(d) ? "checked" : ""}>${NAMES[d]}</label>`).join("");
+  $("deal").innerHTML = voc.deal.map((d) => `<label class="chip"><input type="checkbox" value="${d}" ${c.dealbreakers.includes(d) ? "checked" : ""}>${NAMES[d]}</label>`).join("");
   const slider = (k) => { const v = c.prefer?.[k] ?? 0; return `<div class="like"><label for="p-${k}">${NAMES[k]}</label><input type="range" id="p-${k}" min="-3" max="3" value="${v}"><output for="p-${k}" class="num">${v > 0 ? "+" + v : v}</output></div>`; };
-  $("prefs").innerHTML = FEATURES.filter((k) => k !== "basement").map(slider).join("");
-  $("areaPrefs").innerHTML = AREAS.map(slider).join("");
+  $("prefs").innerHTML = voc.likes.map(slider).join("");
+  $("areaPrefs").innerHTML = voc.areas.map(slider).join("");
   $("secret").value = c.secretWords.join(", ");
   $("via").textContent = via === "model" ? "Read by your assistant's model, checked by its rules. Check it, then save." : via ? "Read by your assistant's rules. Check it, then save." : "";
 }
@@ -319,23 +352,45 @@ document.addEventListener("input", (e) => {
   if (e.target.matches(".like input")) { const v = Number(e.target.value); e.target.nextElementSibling.textContent = v > 0 ? "+" + v : v; }
 });
 
+function drawKinds() {
+  const ks = state.kinds ?? [];
+  const html = ks.map((x) => `<button type="button" role="tab" aria-selected="${x.kind === kind}" data-k="${x.kind}">${esc(x.title)}${state.rules?.[x.kind] ? "" : "<small>not set</small>"}</button>`).join("");
+  if (html !== drawKinds.last) $("kindPick").innerHTML = drawKinds.last = html;
+  const k = KIND();
+  $("kindWhy").textContent = k.why ? `Why not just say it: ${k.why}` : "";
+  $("goalLbl").textContent = `What should the ${k.title.toLowerCase()} find?`;
+}
+$("kindPick").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || b.dataset.k === kind) return;
+  kind = b.dataset.k;
+  filled = false;
+  $("goal").value = KIND().goal;
+  $("sayMsg").textContent = "";
+  $("via").textContent = "";
+  render();
+});
+
 function render() {
-  const s = state, c = s.constraints;
+  const s = state, c = rulesNow();
+  drawKinds();
+  if (!$("goal").value) $("goal").value = KIND().goal;
   const i = Math.max(0, s.people.indexOf(s.name));
   const others = s.people.filter((x) => x !== s.name).map(cap);
   $("avatar").textContent = s.name[0].toUpperCase();
   $("avatar").style.setProperty("--c", TINTS[i % 3]);
   $("who").textContent = `${cap(s.name)}'s assistant`;
   document.title = `${cap(s.name)}'s private page: Backchannel`;
-  $("lede").textContent = `Only you can see this page. Your budget, your payslip and your reasons stay on your own Sprite. Your assistant finds a flat with ${list(others)} without repeating any of it.`;
+  $("lede").textContent = `Only you can see this page. Your budget, your payslip, your calendar and your reasons stay on your own Sprite. Your assistant decides things with ${list(others)} without repeating any of it.`;
 
-  if (!filled) { fillSheet(c ?? BLANK); $("persona").value = s.persona ?? ""; $("voice").value = s.voice ?? ""; filled = true; }
+  if (!filled) { fillSheet(c ?? BLANKS[kind]); $("persona").value = s.persona ?? ""; $("voice").value = s.voice ?? ""; filled = true; }
   if (!editing) { lines = [...(c?.money ?? [])]; drawSlip(); }
   $("current").innerHTML = "";
   const p = document.createElement("p");
+  const k = KIND();
   p.textContent = c
-    ? `Your assistant knows: at most ${gbp(c.maxShare)} a month for your share, ${c.money.length} payslip line${c.money.length === 1 ? "" : "s"}${c.dealbreakers.length ? ", never " + c.dealbreakers.map((d) => (NAMES[d] ?? d).toLowerCase()).join(", ") : ""}, at most ${c.maxAnswers} answers per hunt${c.secretWords.length ? ", never says " + c.secretWords.join(", ") : ""}.`
-    : "Your assistant knows nothing about you yet. Bring in your payslip or say your rules, then save.";
+    ? `For the ${k.title.toLowerCase()}, your assistant knows: ${k.money ? `at most ${gbp(c.maxShare)}${kind === "flat" ? " a month" : ""} for your share, ${c.money.length} payslip line${c.money.length === 1 ? "" : "s"}` : `${c.dealbreakers.length} busy hour${c.dealbreakers.length === 1 ? "" : "s"}`}${c.dealbreakers.length && k.money ? ", never " + c.dealbreakers.map((d) => (NAMES[d] ?? d).toLowerCase()).join(", ") : ""}, at most ${c.maxAnswers} answers per decision${c.secretWords.length ? ", never says " + c.secretWords.join(", ") : ""}.`
+    : `Your assistant has no rules for the ${k.title.toLowerCase()} yet. Say them, or read them from a rules file in your Box folder, then save.`;
   $("current").append(p);
   if (s.persona && !s.personaUsable) $("current").insertAdjacentHTML("beforeend", `<p class="warn">Your description mentions something private, so your assistant will not use it.</p>`);
 
@@ -371,10 +426,10 @@ function render() {
   $("nosy").checked = s.nosy;
   $("liar").checked = s.liar;
   $("start").disabled = s.running || !c;
-  $("start").textContent = s.running ? "The hunt is running" : "Start the hunt";
-  if (!c) $("startMsg").textContent = "Save your rules first, so your assistant knows your budget.";
+  $("start").textContent = s.running ? "A decision is running" : `Start the ${k.title.toLowerCase()}`;
+  if (!c) $("startMsg").textContent = `Save your rules for the ${k.title.toLowerCase()} first.`;
   else if ($("startMsg").textContent.startsWith("Save your rules")) $("startMsg").textContent = "";
-  $("laterMsg").textContent = s.schedule ? `Your assistant will start the hunt at ${new Date(s.schedule.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : "";
+  $("laterMsg").textContent = s.schedule ? `Your assistant will start the ${(s.kinds?.find((x) => x.kind === (s.schedule.kind ?? "flat"))?.title ?? "decision").toLowerCase()} at ${new Date(s.schedule.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : "";
 
   $("approval").innerHTML = "";
   if (s.pending) {
@@ -415,9 +470,9 @@ async function loadPayslip(body) {
     const words = $("secret").value.split(",").map((x) => x.trim()).filter(Boolean);
     if (employer && !words.includes(employer)) words.push(employer);
     $("secret").value = words.join(", ");
-    const told = !!state.constraints;
-    if (!told && r.suggested) $("maxShare").value = r.suggested;
-    $("suggest").hidden = !r.suggested;
+    const told = !!rulesNow();
+    if (!told && r.suggested && kind === "flat") $("maxShare").value = r.suggested;
+    $("suggest").hidden = !r.suggested || kind !== "flat";
     if (r.suggested) $("suggestText").innerHTML = `People usually keep rent to about a third of take home pay. For you that is about <strong class="num">${gbp(r.suggested)}</strong> a month. ${told ? "Your own number is kept." : "It is filled in until you change it."} ${employer ? `“${esc(employer)}” was added to the words your assistant must never say.` : ""}`;
   } catch (e) { $("slipMsg").textContent = e.message; }
 }
@@ -428,10 +483,23 @@ $("readSlip").onclick = () => loadPayslip({ text: $("slip").value });
 $("read").onclick = async () => {
   $("sayMsg").textContent = "Reading…";
   try {
-    const r = await api("say", { text: $("say").value });
+    const r = await api("say", { text: $("say").value, kind });
     fillSheet(r.constraints, r.via);
     if (r.constraints.money?.length && !lines.length) { lines = r.constraints.money; editing = true; drawSlip(); }
     $("sayMsg").textContent = "Here is what it understood.";
+  } catch (e) { $("sayMsg").textContent = e.message; }
+};
+
+$("boxRules").onclick = async () => {
+  $("sayMsg").textContent = "Looking for a rules file in your Box folder…";
+  try {
+    const r = await api("boxrules", {});
+    const found = Object.keys(r.rules);
+    const titles = found.map((x) => state.kinds.find((y) => y.kind === x)?.title ?? x);
+    if (!found.length) { $("sayMsg").textContent = `${r.from} has no section for any decision. Start each one with a heading like “# Group gift”.`; return; }
+    if (!r.rules[kind]) { kind = found[0]; filled = true; $("goal").value = KIND().goal; render(); }
+    fillSheet(r.rules[kind], "rules");
+    $("sayMsg").textContent = `Read ${r.from}: rules for ${list(titles)}. Showing the ${KIND().title.toLowerCase()}. Check it, then save.`;
   } catch (e) { $("sayMsg").textContent = e.message; }
 };
 
@@ -450,7 +518,7 @@ $("mic").onclick = async () => {
       $("mic").classList.remove("rec");
       $("sayMsg").textContent = "Listening back…";
       const blob = new Blob(parts, { type: parts[0]?.type || "audio/webm" });
-      const r = await fetch(`/owner/api/voice?key=${encodeURIComponent(key)}`, { method: "POST", headers: { "content-type": blob.type }, body: blob });
+      const r = await fetch(`/owner/api/voice?key=${encodeURIComponent(key)}&kind=${kind}`, { method: "POST", headers: { "content-type": blob.type }, body: blob });
       const j = await r.json();
       if (!r.ok) { $("sayMsg").textContent = j.error; return; }
       $("say").value = j.transcript;
@@ -467,11 +535,11 @@ $("mic").onclick = async () => {
 $("sheet").onsubmit = async (ev) => {
   ev.preventDefault();
   const prefer = {};
-  KEYS.forEach((k) => { const el = $("p-" + k); const v = el ? Number(el.value) : 0; if (v) prefer[k] = v; });
+  [...VOCAB[kind].likes, ...VOCAB[kind].areas].forEach((k) => { const el = $("p-" + k); const v = el ? Number(el.value) : 0; if (v) prefer[k] = v; });
   const c = {
-    ...BLANK,
-    ...(state.constraints ?? {}),
-    maxShare: Number($("maxShare").value),
+    ...BLANKS[kind],
+    ...(rulesNow() ?? {}),
+    maxShare: KIND().money ? Number($("maxShare").value) : 0,
     maxAnswers: Number($("max").value),
     dealbreakers: [...$("deal").querySelectorAll("input:checked")].map((x) => x.value),
     prefer,
@@ -479,7 +547,7 @@ $("sheet").onsubmit = async (ev) => {
     secretWords: $("secret").value.split(",").map((x) => x.trim()).filter(Boolean),
   };
   try {
-    await api("confirm", { constraints: c, persona: $("persona").value.trim(), voice: $("voice").value.trim() });
+    await api("confirm", { kind, constraints: c, persona: $("persona").value.trim(), voice: $("voice").value.trim() });
     editing = false;
     $("via").textContent = "Saved. Your assistant has it.";
     $("slipMsg").textContent = "";
@@ -490,7 +558,7 @@ $("sheet").onsubmit = async (ev) => {
 
 $("start").onclick = async () => {
   try {
-    await api("start", { goal: $("goal").value });
+    await api("start", { goal: $("goal").value, kind });
     $("startMsg").innerHTML = `Started. <a href="/window">Watch the shared board</a>.`;
     refresh();
   } catch (e) { $("startMsg").textContent = e.message; }
@@ -498,7 +566,7 @@ $("start").onclick = async () => {
 $("later").onclick = async () => {
   const at = new Date($("when").value).getTime();
   if (!at) { $("laterMsg").textContent = "Pick a day and time first."; return; }
-  await api("schedule", { goal: $("goal").value, at });
+  await api("schedule", { goal: $("goal").value, at, kind });
   refresh();
 };
 
