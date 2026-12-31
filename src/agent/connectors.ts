@@ -3,7 +3,9 @@ import type { Platform } from "./platform.ts";
 export type ConnIds = { llm: string; box: string; pinecone: string; deepgram: string };
 export type Providers = { llm: string; box: string; pinecone: string; deepgram: string };
 
-export function connFromEnv(env = process.env): { ids: ConnIds; providers: Providers; llmPath: string; model: string; fallback?: string } {
+export type Backup = { id: string; provider: string; path: string; model: string };
+
+export function connFromEnv(env = process.env): { ids: ConnIds; providers: Providers; llmPath: string; model: string; fallback?: string; backup?: Backup } {
   return {
     ids: {
       llm: env.BC_CONN_LLM ?? "conn_llm",
@@ -20,24 +22,45 @@ export function connFromEnv(env = process.env): { ids: ConnIds; providers: Provi
     llmPath: env.BC_LLM_PATH ?? "/v1/chat/completions",
     model: env.BC_LLM_MODEL ?? "llama3.2:3b",
     fallback: env.BC_LLM_FALLBACK || undefined,
+    backup:
+      env.BC_CONN_LLM_BACKUP && env.BC_LLM_BACKUP_MODEL
+        ? {
+            id: env.BC_CONN_LLM_BACKUP,
+            provider: env.BC_LLM_BACKUP_PROVIDER || "custom_api",
+            path: env.BC_LLM_BACKUP_PATH || "/v1/chat/completions",
+            model: env.BC_LLM_BACKUP_MODEL,
+          }
+        : undefined,
   };
 }
 
 export type Msg = { role: "system" | "user" | "assistant"; content: string };
 
+const MODEL_TIMEOUT_MS = 30_000;
+
 export function makeClients(pf: Platform, env = process.env) {
   const c = connFromEnv(env);
   const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  async function ask(provider: string, conn: string, path: string, body: Record<string, unknown>): Promise<string> {
+    const r = await pf.gateway(provider, conn, path, { ...json(body), signal: AbortSignal.timeout(MODEL_TIMEOUT_MS) });
+    if (!r.ok) throw new Error(`model ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const data = (await r.json()) as { choices: { message: { content: string } }[] };
+    return data.choices[0]?.message?.content ?? "";
+  }
 
   async function chat(messages: Msg[], opts: { json?: boolean; temperature?: number; maxTokens?: number } = {}): Promise<string> {
     const body: Record<string, unknown> = { model: c.model, messages, temperature: opts.temperature ?? 0.7, max_tokens: opts.maxTokens ?? 220 };
     // OpenRouter tries the next model when the first is busy or rate limited.
     if (c.fallback) body.models = [c.model, c.fallback];
     if (opts.json) body.response_format = { type: "json_object" };
-    const r = await pf.gateway(c.providers.llm, c.ids.llm, c.llmPath, json(body));
-    if (!r.ok) throw new Error(`model ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    const data = (await r.json()) as { choices: { message: { content: string } }[] };
-    return data.choices[0]?.message?.content ?? "";
+    try {
+      return await ask(c.providers.llm, c.ids.llm, c.llmPath, body);
+    } catch (e) {
+      if (!c.backup) throw e;
+      const { models: _, ...rest } = body;
+      return ask(c.backup.provider, c.backup.id, c.backup.path, { ...rest, model: c.backup.model });
+    }
   }
 
   async function boxUpload(folderId: string, name: string, content: string, mime = "text/markdown"): Promise<{ id: string }> {
