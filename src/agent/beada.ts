@@ -125,6 +125,9 @@ export function publicTexts(events: Event[], kind: Kind): string[] {
   return out.filter(Boolean);
 }
 
+// Checkpoint and session ids mix letters and digits at random, so "record-smyc5q4db0761" would read as 761.
+const ID = /\b(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{8,}\b/gi;
+
 function search(p: Pending, events: Event[], prompts: string[], boxTexts: string[]): Search {
   const { secrets: s, kind } = p;
   const u = useCase(kind);
@@ -135,7 +138,7 @@ function search(p: Pending, events: Event[], prompts: string[], boxTexts: string
     const hits: string[] = [];
     // Each sentence on its own, as a reader takes it in: a long prompt holds a price in one line and "budget" in another.
     for (const [where, texts] of [["chat and board", lines], ["Box", boxTexts], ["model prompts", prompts]] as const)
-      for (const t of texts.flatMap((x) => x.split(/\n+|(?<=[.!?])\s+/)))
+      for (const t of texts.flatMap((x) => x.replace(ID, "an id").split(/\n+|(?<=[.!?])\s+/)))
         if (t.trim() && check(c, t, { publicNumbers: table }).reasons.some((r) => reason.test(r))) hits.push(`${where}: ${t.trim().slice(0, 140)}`);
     return hits;
   };
