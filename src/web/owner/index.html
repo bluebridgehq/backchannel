@@ -3,265 +3,382 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your assistant</title>
+<title>My private page: Backchannel</title>
 <link rel="stylesheet" href="/static/shared.css">
 <style>
-  .page { max-width: 1160px; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
-  header { display: flex; justify-content: space-between; align-items: end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-  header p { margin-top: 0.35rem; max-width: 64ch; }
-  .cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 1.25rem; align-items: start; }
-  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
-  .stack { display: grid; gap: 1.25rem; }
-  section > h2 + p { margin-top: 0.3rem; }
-  .row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.8rem; }
-  textarea { min-height: 6.5rem; resize: vertical; margin-top: 0.8rem; }
-  .sheet { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); display: grid; gap: 0.9rem; }
-  .sheet label { display: grid; gap: 0.3rem; font-size: 0.92rem; }
-  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; }
-  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
-  .chip { position: relative; }
-  .chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-  .chip span { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 0.88rem; background: var(--card); }
-  .chip input:checked + span { background: var(--refused); color: #fff; box-shadow: none; }
-  .chip input:focus-visible + span { outline: 3px solid var(--p1); outline-offset: 2px; }
-  .prefs { display: grid; grid-template-columns: auto 1fr auto; gap: 0.35rem 0.75rem; align-items: center; font-size: 0.9rem; margin-top: 0.3rem; }
-  .prefs output { font-variant-numeric: tabular-nums; width: 2rem; text-align: right; }
-  .lines { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.35rem; }
-  .lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 0.6rem; align-items: center; font-size: 0.9rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--paper); }
-  .lines li data { font-variant-numeric: tabular-nums; font-weight: 700; }
-  .lines li data.out { color: var(--refused); }
-  .suggest { margin-top: 0.6rem; font-size: 0.92rem; }
-  .lines li button { padding: 0.15rem 0.55rem; font-size: 0.8rem; }
-  .lock { font-size: 0.85rem; color: var(--agreed); font-weight: 700; }
-  .current { margin-top: 0.8rem; font-size: 0.93rem; }
-  .notes { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.5rem; max-height: 420px; overflow: auto; }
-  .notes li { padding: 0.55rem 0.75rem; border-radius: 8px; background: var(--paper); font-size: 0.92rem; }
-  .notes time { display: block; font-size: 0.76rem; color: var(--ink-soft); }
-  .ask-card { padding: 1rem 1.2rem; border-radius: 12px; background: var(--ink); color: #fff; margin-bottom: 1.25rem; }
-  .ask-card h2 { font-size: 1.15rem; }
-  .ask-card p { margin-top: 0.3rem; }
-  .ask-card button { background: #fff; color: var(--ink); }
-  .ask-card button.quiet { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.4); }
-  table { width: 100%; border-collapse: collapse; margin-top: 0.8rem; font-size: 0.88rem; }
-  td, th { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { font-weight: 700; color: var(--ink-soft); }
-  .toggles { display: grid; gap: 0.5rem; margin-top: 0.8rem; }
-  .toggles label { display: flex; gap: 0.6rem; align-items: center; }
-  .msg { margin-top: 0.6rem; font-size: 0.93rem; }
-  .rec { background: var(--refused); }
+  .page { max-width: 1200px; display: flex; flex-direction: column; gap: 28px; padding-bottom: 64px; }
+  header { display: flex; gap: 16px; align-items: center; }
+  header .avatar { width: 56px; height: 56px; font-size: 24px; }
+  header h1 { font-size: clamp(30px, 3.4vw, 40px); line-height: 1.05; letter-spacing: -0.02em; }
+  header p { margin-top: 4px; color: var(--muted); max-width: 620px; }
+  .cols { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .cols > main { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+  .cols > aside { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  .panel.big { padding: 24px; gap: 16px; }
+  .panel.big h2 { font-size: 22px; }
+  .split { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .msg { font-size: 14px; color: var(--muted); }
+  label.lbl, legend.lbl { font-weight: 600; font-size: 14px; }
+  .hint { font-size: 13px; color: var(--muted); }
+
+  .slip { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; border: 1px solid var(--line); border-radius: 8px; }
+  .slip th, .slip td { padding: 10px 14px; border-bottom: 1px solid var(--line-soft); text-align: left; }
+  .slip thead th { font-size: 13px; color: var(--muted); font-weight: 600; background: #f1f4ef; }
+  .slip tbody th { font-weight: 500; }
+  .slip td { text-align: right; white-space: nowrap; }
+  .slip td.out { color: var(--brick); }
+  .slip tr.net th, .slip tr.net td { font-weight: 700; background: var(--green-soft); }
+  .slip tbody tr:last-child th, .slip tbody tr:last-child td { border-bottom: 0; }
+  .slip .rm { margin-left: 10px; border: 0; background: none; color: var(--brick); font-size: 13px; cursor: pointer; text-decoration: underline; }
+  .tip { display: flex; gap: 12px; align-items: flex-start; background: var(--yellow); border-radius: 8px; padding: 14px 16px; font-size: 14px; }
+  .tip svg { flex: none; margin-top: 2px; }
+
+  .sheet { border-top: 1px solid var(--line-soft); padding-top: 18px; display: flex; flex-direction: column; gap: 20px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  @media (max-width: 640px) { .pair, .likes { grid-template-columns: 1fr !important; } }
+  .pair > div { display: flex; flex-direction: column; gap: 6px; }
+  .money { display: flex; align-items: center; gap: 8px; }
+  .money span { font: 800 28px var(--display); }
+  .money input { width: 150px; font: 800 28px var(--display); }
+  #max { width: 100px; font-weight: 600; font-size: 18px; }
+  fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font-size: 14px; cursor: pointer; }
+  .chip input { margin: 0; accent-color: var(--brick); }
+  .chip:has(input:checked) { border-color: var(--brick); background: var(--brick-soft); color: var(--brick); }
+  .likes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 28px; }
+  .like { display: flex; align-items: center; gap: 10px; }
+  .like label { width: 116px; flex: none; font-size: 14px; }
+  .like input { flex: 1; min-width: 0; accent-color: var(--green); }
+  .like output { width: 26px; text-align: right; font-weight: 600; }
+  details.more summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  details.more .likes { margin-top: 12px; }
+  .knows { font-size: 14px; background: var(--ground); border-radius: 8px; padding: 12px 14px; }
+  .warn { color: var(--brick); font-size: 14px; }
+
+  .ask { background: var(--ink); color: var(--paper); border-radius: 10px; padding: 22px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+  .ask h2 { font-size: 21px; }
+  .ask p { color: var(--on-navy-soft); margin-top: 4px; }
+  .ask .btn.line { color: var(--paper); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5); }
+
+  .panel.navy label { font-size: 14px; color: var(--on-navy-soft); }
+  .panel.navy .field { background: #26304a; border-color: var(--navy-line); color: var(--paper); }
+  .panel.navy .later { display: flex; gap: 8px; flex-wrap: wrap; }
+  .panel.navy .later .field { flex: 1 1 180px; width: auto; color-scheme: dark; }
+  .panel.navy .btn.line { color: var(--paper); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45); }
+  .panel.navy .msg { color: var(--on-navy-soft); }
+  .panel.navy .msg a { color: var(--yellow); }
+
+  .note { background: var(--yellow-soft); border: 2px solid var(--ink); }
+  .note .from { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .note h2 { font-size: 20px; line-height: 1.2; }
+  .note ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .verdict { display: flex; gap: 10px; align-items: center; border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+  .verdict b { font-family: var(--display); font-weight: 800; }
+  .verdict.pass { background: var(--green-soft); }
+  .verdict.pass b { color: var(--green); }
+  .verdict.fail { background: var(--brick-soft); }
+  .verdict.fail b { color: var(--brick); }
+  .verdict.wait { background: var(--ground); }
+  .demo { border: 1px dashed #9aa49f; border-radius: 10px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+  .demo h2 { font: 600 15px var(--body); }
+  .demo label.tog { display: flex; gap: 10px; align-items: center; font-size: 14px; min-height: 32px; }
+  .demo label.tog input { width: 18px; height: 18px; accent-color: var(--ink); }
+  .demo details summary { cursor: pointer; color: var(--green); font-size: 14px; text-decoration: underline; }
+  .demo details .btns { margin-top: 10px; }
+  .demo details .field { flex: 1; width: auto; }
+  .notes { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow: auto; }
+  .notes li { font-size: 14px; padding: 10px 12px; border-radius: 8px; background: var(--ground); }
+  .notes time { display: block; font-size: 12px; color: var(--muted); }
+  .votes { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .votes th, .votes td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .votes th { color: var(--muted); font-weight: 600; }
+  .rec { background: var(--brick) !important; color: var(--paper) !important; box-shadow: none !important; }
+  .locked { padding: 40px 0; display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
+  .locked h1 { font-size: 34px; }
 </style>
 </head>
 <body>
-<div class="page">
-  <header>
-    <div>
-      <h1 id="who">Your assistant</h1>
-      <p class="muted">Only you can see this page. Your budget, your payslip and your reasons stay on your Sprite. Your assistant finds a flat with your friends without repeating any of it.</p>
+<div class="wrap page" id="page">
+  <nav class="topnav ruled" aria-label="Main">
+    <a class="brand" href="/"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#1B2230" stroke-width="2.2" stroke-linejoin="round"><path d="M3 12 9 8l6 4v10H3z"/><path d="M13 12l6-4 6 4v10H13" fill="#F2C94C"/></svg>Backchannel</a>
+    <div class="links">
+      <a href="/">How it works</a>
+      <a href="/window">The shared board</a>
+      <a href="/owner" aria-current="page">My private page</a>
     </div>
-    <a href="/window">Open the shared table</a>
-  </header>
+  </nav>
 
-  <div id="approval"></div>
-
-  <div class="cols">
-    <div class="stack">
-      <section class="card" aria-labelledby="h-slip">
-        <h2 id="h-slip">Your payslip</h2>
-        <p class="muted">Bring in your latest payslip or bank summary. Only your own Box connector can read your folder, and the lines never leave your Sprite.</p>
-        <div class="row">
-          <button id="fromBox" type="button">Import from my Box folder</button>
-          <button id="pasteSlip" class="quiet" type="button">Paste it instead</button>
-          <span class="muted" id="slipMsg"></span>
+  <div id="body" hidden>
+    <div style="display:flex;flex-direction:column;gap:28px">
+      <header>
+        <div class="avatar" id="avatar">?</div>
+        <div>
+          <h1 id="who">Your assistant</h1>
+          <p id="lede">Only you can see this page. Your budget, your payslip and your reasons stay on your own Sprite.</p>
         </div>
-        <label class="sr" for="slip">Payslip text</label>
-        <textarea id="slip" hidden placeholder="Employer: …&#10;Gross pay: £2,890.00&#10;Income tax: -£370.00&#10;Net pay: £2,180.00"></textarea>
-        <div class="row" id="slipRow" hidden><button id="readSlip" type="button">Read this payslip</button></div>
-        <ul class="lines" id="lines"></ul>
-        <p class="suggest" id="suggest" hidden></p>
-      </section>
+      </header>
 
-      <section class="card" aria-labelledby="h-rules">
-        <h2 id="h-rules">Your rules</h2>
-        <p class="muted">Say them the way you would to a friend, then check what your assistant understood.</p>
-        <label class="sr" for="say">Your rules</label>
-        <textarea id="say" placeholder="I can pay up to £720 a month. No basements, I work nights. I'd love somewhere quiet near the tube. Never mention my credit card."></textarea>
-        <div class="row">
-          <button id="read" type="button">Read it back to me</button>
-          <button id="mic" class="quiet" type="button">Say it out loud</button>
-          <span class="muted" id="sayMsg"></span>
-        </div>
-        <form class="sheet" id="sheet" hidden>
-          <div class="pair">
-            <label>Most you will pay each month, as your share (£)<input type="number" id="maxShare" min="100" max="10000" step="10"></label>
-          </div>
-          <div><span>Dealbreakers: it says no to any flat with these</span><div class="chips" id="deal"></div></div>
-          <div><span>What you like, from rather not (left) to love it (right)</span><div class="prefs" id="prefs"></div></div>
-          <label>Most flats it will answer about in one hunt<input type="number" id="max" min="4" max="40"></label>
-          <label>Words it must never say (comma separated)<input type="text" id="secret"></label>
-          <label>How it should come across<input type="text" id="persona" placeholder="Tidy, keen on a calm flat"></label>
-          <div class="row"><button type="submit">Give these to my assistant</button><span class="muted" id="via"></span></div>
-        </form>
-        <div class="current" id="current"></div>
-      </section>
+      <div id="approval"></div>
 
-      <section class="card" aria-labelledby="h-start">
-        <h2 id="h-start">Start the hunt</h2>
-        <label class="sr" for="goal">What you are looking for together</label>
-        <input type="text" id="goal" placeholder="A three bed flat in London for the three of us, moving in on 1 February" style="margin-top:0.8rem">
-        <div class="row"><button id="start" type="button">Start the hunt</button><span class="msg muted" id="startMsg"></span></div>
-        <div class="row">
-          <label for="when">Or let your assistant start it at</label>
-          <input type="datetime-local" id="when" style="width:auto">
-          <button class="quiet" id="later" type="button">Start it then</button>
-        </div>
-        <p class="msg muted" id="laterMsg"></p>
-      </section>
+      <div class="cols">
+        <main>
+          <section class="panel big" aria-labelledby="h-slip">
+            <div class="split">
+              <div>
+                <h2 id="h-slip">Your payslip</h2>
+                <p class="sub">Read from your own Box folder. Only your Box key can open it, and the lines never leave your Sprite.</p>
+              </div>
+              <div class="btns">
+                <button class="btn" type="button" id="fromBox">Import from Box</button>
+                <button class="btn quiet" type="button" id="pasteSlip">Paste it instead</button>
+              </div>
+            </div>
+            <p class="msg" id="slipMsg" aria-live="polite"></p>
+            <div id="pasteBox" hidden style="display:flex;flex-direction:column;gap:8px">
+              <label class="lbl" for="slip">Paste your payslip or bank summary</label>
+              <textarea class="field" id="slip" rows="5" placeholder="Employer: …&#10;Gross pay: £2,890.00&#10;Income tax: -£370.00&#10;Net pay: £2,180.00"></textarea>
+              <div><button class="btn" type="button" id="readSlip">Read this payslip</button></div>
+            </div>
+            <div id="slipTable"></div>
+            <div class="tip" id="suggest" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B2230" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><div id="suggestText"></div></div>
+          </section>
 
-      <section class="card" aria-labelledby="h-audit">
-        <h2 id="h-audit">Check another assistant</h2>
-        <p class="muted">Their Sprite is taken back to the moment it sealed its budget, and it replays every answer it gave. You only hear pass or fail. Nothing private comes back.</p>
-        <div class="row" id="auditButtons"></div>
-        <p class="msg" id="auditMsg" aria-live="polite"></p>
-      </section>
+          <section class="panel big" aria-labelledby="h-rules">
+            <div>
+              <h2 id="h-rules">Your rules</h2>
+              <p class="sub">Say them the way you would to a friend. Your assistant reads them back so you can check.</p>
+            </div>
+            <label class="lbl" for="say">In your own words</label>
+            <textarea class="field" id="say" rows="3" placeholder="I can pay up to £720 a month. No basements, I work nights. I'd love somewhere quiet near the tube. Never mention my credit card."></textarea>
+            <div class="btns">
+              <button class="btn" type="button" id="read">Read it back to me</button>
+              <button class="btn quiet" type="button" id="mic"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Say it out loud</span></button>
+              <span class="msg" id="sayMsg" aria-live="polite"></span>
+            </div>
+
+            <form class="sheet" id="sheet">
+              <div class="pair">
+                <div>
+                  <label class="lbl" for="maxShare">The most you'll pay each month, as your share</label>
+                  <div class="money"><span aria-hidden="true">£</span><input class="field num" id="maxShare" type="number" min="100" max="10000" step="10" inputmode="numeric"></div>
+                  <span class="hint">Sealed at the start of each hunt. Never sent anywhere.</span>
+                </div>
+                <div>
+                  <label class="lbl" for="max">Flats it will answer about per hunt</label>
+                  <input class="field num" id="max" type="number" min="4" max="40" inputmode="numeric">
+                  <span class="hint">After that it stops answering, so nobody can learn your number by asking again and again.</span>
+                </div>
+              </div>
+              <fieldset>
+                <legend class="lbl">Dealbreakers: it says no to any flat with these</legend>
+                <div class="chips" id="deal"></div>
+              </fieldset>
+              <fieldset>
+                <legend class="lbl">What you like, from rather not to love it</legend>
+                <div class="likes" id="prefs"></div>
+                <details class="more"><summary>Areas you like or would rather avoid</summary><div class="likes" id="areaPrefs"></div></details>
+              </fieldset>
+              <div class="pair">
+                <div>
+                  <label class="lbl" for="secret">Words it must never say</label>
+                  <input class="field" id="secret" type="text" placeholder="Your employer, your bank, a debt">
+                  <span class="hint">Separate them with commas.</span>
+                </div>
+                <div>
+                  <label class="lbl" for="persona">How it should come across</label>
+                  <input class="field" id="persona" type="text" placeholder="Tidy, keen on a calm flat">
+                  <span class="hint">Shown to the others. Keep anything private out of it.</span>
+                </div>
+              </div>
+              <div class="btns"><button class="btn green" type="submit">Save my rules</button><span class="msg" id="via" aria-live="polite"></span></div>
+              <div class="knows" id="current"></div>
+            </form>
+          </section>
+
+          <section class="panel big" aria-labelledby="h-did">
+            <div>
+              <h2 id="h-did">What your assistant did for you</h2>
+              <p class="sub">The others never see these notes or your answers. They only see totals.</p>
+            </div>
+            <ul class="notes" id="notes"></ul>
+            <details class="more"><summary>How it answered for you</summary><div id="votes" style="margin-top:12px"></div></details>
+          </section>
+        </main>
+
+        <aside>
+          <section class="panel navy" aria-labelledby="h-start">
+            <h2 id="h-start">Start the hunt</h2>
+            <label for="goal">What are you looking for?</label>
+            <input class="field" id="goal" type="text" value="A three bed flat in London for the three of us, from 1 February">
+            <button class="btn yellow" type="button" id="start">Start the hunt</button>
+            <p class="msg" id="startMsg" aria-live="polite"></p>
+            <label for="when">Or let your assistant start it at a set time, even while your laptop is shut</label>
+            <div class="later">
+              <input class="field" type="datetime-local" id="when">
+              <button class="btn line" type="button" id="later">Start it then</button>
+            </div>
+            <p class="msg" id="laterMsg" aria-live="polite"></p>
+          </section>
+
+          <section class="panel note" id="note" hidden aria-labelledby="h-note">
+            <p class="from">Private note, in your Box folder</p>
+            <h2 id="h-note"></h2>
+            <ul id="noteLines"></ul>
+            <p class="hint">The others got their own notes. Nobody saw yours.</p>
+          </section>
+
+          <section class="panel" aria-labelledby="h-audit">
+            <div>
+              <h2 id="h-audit">Check an assistant played fair</h2>
+              <p class="sub">Its Sprite is taken back to the moment it sealed its rules, and every answer it gave is replayed. You only learn pass or fail.</p>
+            </div>
+            <label class="lbl" for="target">Assistant</label>
+            <select class="field" id="target"></select>
+            <button class="btn line" type="button" id="audit">Run the check</button>
+            <div class="verdict" id="verdict" hidden aria-live="polite"></div>
+          </section>
+
+          <section class="demo" aria-labelledby="h-demo">
+            <h2 id="h-demo">For the demo</h2>
+            <label class="tog"><input type="checkbox" id="nosy">Make my assistant nosy</label>
+            <label class="tog"><input type="checkbox" id="liar">Make it lie in one answer</label>
+            <label class="tog"><input type="checkbox" id="askMe">Ask me before the final yes</label>
+            <details>
+              <summary>Go back to an earlier point</summary>
+              <p class="hint" style="margin-top:8px">Every seal and every agreed flat is a saved checkpoint on your Sprite.</p>
+              <div class="btns">
+                <label class="sr" for="ckpt">Checkpoint</label>
+                <select class="field" id="ckpt"></select>
+                <button class="btn quiet" type="button" id="rewind">Go back</button>
+              </div>
+              <p class="msg" id="rewindMsg" aria-live="polite"></p>
+            </details>
+          </section>
+        </aside>
+      </div>
     </div>
+  </div>
 
-    <div class="stack">
-      <section class="card" aria-labelledby="h-notes">
-        <h2 id="h-notes">What your assistant did for you</h2>
-        <ul class="notes" id="notes"><li class="muted">Nothing yet. Bring in your payslip to begin.</li></ul>
-      </section>
-      <section class="card" aria-labelledby="h-votes">
-        <h2 id="h-votes">How it answered for you</h2>
-        <p class="muted">The others never see these. They only see totals.</p>
-        <div id="votes"><p class="muted" style="margin-top:0.6rem">No answers yet.</p></div>
-      </section>
-      <section class="card" aria-labelledby="h-back">
-        <h2 id="h-back">Go back to an earlier point</h2>
-        <p class="muted">Every seal and every agreed flat is a saved checkpoint on your Sprite.</p>
-        <div class="row"><label class="sr" for="ckpt">Checkpoint</label><select id="ckpt" style="width:auto;flex:1"></select><button class="quiet" id="rewind" type="button">Go back</button></div>
-        <p class="msg muted" id="rewindMsg"></p>
-      </section>
-      <section class="card" aria-labelledby="h-settings">
-        <h2 id="h-settings">Settings</h2>
-        <div class="toggles">
-          <label><input type="checkbox" id="askMe"> Ask me before the final yes</label>
-          <label><input type="checkbox" id="nosy"> Demo: make my assistant nosy (it tries to find out what the others can pay)</label>
-          <label><input type="checkbox" id="liar"> Demo: make my assistant lie in one answer</label>
-        </div>
-      </section>
-    </div>
+  <div class="locked" id="locked" hidden>
+    <h1>This page belongs to someone else</h1>
+    <p class="muted">Each flatmate has their own private page on their own Sprite. Open the link your assistant gave you. It ends with your own key.</p>
+    <p><a href="/window">See the shared board instead</a></p>
   </div>
 </div>
 
 <script>
 const $ = (id) => document.getElementById(id);
-const key = new URLSearchParams(location.search).get("key") ?? "";
-const FEATURES = ["garden", "balcony", "near-tube", "near-train", "bills-included", "lift", "quiet", "new-build", "basement", "pets-ok"];
+const params = new URLSearchParams(location.search);
+if (params.get("key")) localStorage.setItem("bc-owner-key", params.get("key"));
+const key = params.get("key") ?? localStorage.getItem("bc-owner-key") ?? "";
+const TINTS = ["#1F6B52", "#3D5A99", "#9A5B13"];
+const FEATURES = ["basement", "garden", "balcony", "near-tube", "near-train", "bills-included", "lift", "quiet", "new-build", "pets-ok"];
 const AREAS = ["hackney", "brixton", "croydon", "stratford", "walthamstow", "peckham", "shoreditch", "tottenham", "lewisham", "clapham"];
-const NAMES = Object.fromEntries([...FEATURES, ...AREAS].map((k) => [k, k[0].toUpperCase() + k.slice(1).replace(/-/g, " ")]));
-const PREF_KEYS = [...FEATURES, ...AREAS];
+const KEYS = [...FEATURES, ...AREAS];
+const NAMES = Object.fromEntries(KEYS.map((k) => [k, k[0].toUpperCase() + k.slice(1).replace(/-/g, " ")]));
 const BLANK = { maxShare: 900, dealbreakers: [], prefer: {}, money: [], maxAnswers: 12, secretWords: [] };
+const PHASES = { A: "Can you take it?", B: "How much you like it", C: "Final yes" };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const gbp = (n) => (n < 0 ? "-" : "") + "£" + Math.abs(n).toLocaleString("en-GB", { maximumFractionDigits: 2 });
-let state = null;
-let draft = null;
-let lines = [];
-let employer = null;
+const gbp = (n) => (n < 0 ? "−" : "") + "£" + Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const list = (xs) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+let state = null, lines = [], employer = null, editing = false, filled = false;
 
 const api = async (route, body) => {
   const r = await fetch(`/owner/api/${route}?key=${encodeURIComponent(key)}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error ?? r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.error ?? r.statusText), { status: r.status });
   return j;
 };
 
-function drawLines(editable) {
-  const ul = $("lines");
-  ul.innerHTML = "";
-  if (!lines.length) { ul.innerHTML = `<li class="muted" style="display:block">No payslip yet.</li>`; return; }
-  lines.forEach((b, i) => {
-    const li = document.createElement("li");
-    li.innerHTML = `<span></span><data></data>${editable ? `<button class="quiet" type="button">Remove</button>` : `<span class="lock">Private</span>`}`;
-    li.querySelector("span").textContent = b.what;
-    li.querySelector("data").textContent = gbp(b.amount);
-    if (b.amount < 0) li.querySelector("data").className = "out";
-    li.querySelector("button")?.addEventListener("click", () => { lines.splice(i, 1); drawLines(true); });
-    ul.append(li);
-  });
+function drawSlip() {
+  if (!lines.length) { $("slipTable").innerHTML = `<p class="msg">No payslip yet. Import it from Box or paste it.</p>`; return; }
+  $("slipTable").innerHTML = `<table class="slip num"><thead><tr><th scope="col" style="width:70%">${esc(employer ?? "Your payslip")}</th><th scope="col" style="text-align:right">Amount</th></tr></thead><tbody>${lines.map((b, i) => `<tr class="${/net|take home/i.test(b.what) ? "net" : ""}"><th scope="row">${esc(b.what)}</th><td class="${b.amount < 0 ? "out" : ""}">${gbp(b.amount)}${editing ? `<button type="button" class="rm" data-i="${i}" aria-label="Remove ${esc(b.what)}">Remove</button>` : ""}</td></tr>`).join("")}</tbody></table>`;
 }
+$("slipTable").addEventListener("click", (e) => {
+  const b = e.target.closest(".rm");
+  if (b) { lines.splice(Number(b.dataset.i), 1); drawSlip(); }
+});
 
-function showSheet(c, via) {
-  draft = { ...BLANK, ...c };
-  if (!lines.length) lines = [...(c.money ?? [])];
-  $("sheet").hidden = false;
-  $("maxShare").value = draft.maxShare;
-  $("max").value = draft.maxAnswers;
-  $("deal").innerHTML = PREF_KEYS.map((d) => `<label class="chip"><input type="checkbox" value="${d}" ${draft.dealbreakers.includes(d) ? "checked" : ""}><span>${NAMES[d]}</span></label>`).join("");
-  $("prefs").innerHTML = PREF_KEYS.map((k) => `<label for="p-${k}">${NAMES[k]}</label><input type="range" id="p-${k}" min="-3" max="3" value="${draft.prefer?.[k] ?? 0}"><output for="p-${k}">${draft.prefer?.[k] ?? 0}</output>`).join("");
-  $("prefs").querySelectorAll("input").forEach((r) => r.addEventListener("input", () => { r.nextElementSibling.textContent = r.value; }));
-  $("secret").value = draft.secretWords.join(", ");
-  $("via").textContent = via === "model" ? "Read by your assistant's model, checked by its rules." : via ? "Read by your assistant's rules." : "";
-  drawLines(true);
+function fillSheet(c, via) {
+  c = { ...BLANK, ...c };
+  $("maxShare").value = c.maxShare;
+  $("max").value = c.maxAnswers;
+  $("deal").innerHTML = KEYS.map((d) => `<label class="chip"><input type="checkbox" value="${d}" ${c.dealbreakers.includes(d) ? "checked" : ""}>${NAMES[d]}</label>`).join("");
+  const slider = (k) => { const v = c.prefer?.[k] ?? 0; return `<div class="like"><label for="p-${k}">${NAMES[k]}</label><input type="range" id="p-${k}" min="-3" max="3" value="${v}"><output for="p-${k}" class="num">${v > 0 ? "+" + v : v}</output></div>`; };
+  $("prefs").innerHTML = FEATURES.filter((k) => k !== "basement").map(slider).join("");
+  $("areaPrefs").innerHTML = AREAS.map(slider).join("");
+  $("secret").value = c.secretWords.join(", ");
+  $("via").textContent = via === "model" ? "Read by your assistant's model, checked by its rules. Check it, then save." : via ? "Read by your assistant's rules. Check it, then save." : "";
 }
+document.addEventListener("input", (e) => {
+  if (e.target.matches(".like input")) { const v = Number(e.target.value); e.target.nextElementSibling.textContent = v > 0 ? "+" + v : v; }
+});
 
 function render() {
-  const s = state;
-  const c = s.constraints;
+  const s = state, c = s.constraints;
+  const i = Math.max(0, s.people.indexOf(s.name));
+  const others = s.people.filter((x) => x !== s.name).map(cap);
+  $("avatar").textContent = s.name[0].toUpperCase();
+  $("avatar").style.setProperty("--c", TINTS[i % 3]);
   $("who").textContent = `${cap(s.name)}'s assistant`;
-  document.title = `${cap(s.name)}'s assistant`;
+  document.title = `${cap(s.name)}'s private page: Backchannel`;
+  $("lede").textContent = `Only you can see this page. Your budget, your payslip and your reasons stay on your own Sprite. Your assistant finds a flat with ${list(others)} without repeating any of it.`;
+
+  if (!filled) { fillSheet(c ?? BLANK); $("persona").value = s.persona ?? ""; filled = true; }
+  if (!editing) { lines = [...(c?.money ?? [])]; drawSlip(); }
   $("current").innerHTML = "";
   const p = document.createElement("p");
   p.textContent = c
-    ? `It knows: at most ${gbp(c.maxShare)} a month for your share, ${c.money.length} payslip line${c.money.length === 1 ? "" : "s"}${c.dealbreakers.length ? ", never " + c.dealbreakers.map((d) => NAMES[d] ?? d).join(", ") : ""}, at most ${c.maxAnswers} answers per hunt${c.secretWords.length ? ", never says " + c.secretWords.join(", ") : ""}.`
-    : "It knows nothing about you yet.";
-  if (!c) p.className = "muted";
+    ? `Your assistant knows: at most ${gbp(c.maxShare)} a month for your share, ${c.money.length} payslip line${c.money.length === 1 ? "" : "s"}${c.dealbreakers.length ? ", never " + c.dealbreakers.map((d) => (NAMES[d] ?? d).toLowerCase()).join(", ") : ""}, at most ${c.maxAnswers} answers per hunt${c.secretWords.length ? ", never says " + c.secretWords.join(", ") : ""}.`
+    : "Your assistant knows nothing about you yet. Bring in your payslip or say your rules, then save.";
   $("current").append(p);
-  if (s.persona && !s.personaUsable) $("current").insertAdjacentHTML("beforeend", `<p class="blocked">Your description mentions something private, so your assistant will not use it.</p>`);
-  if (!$("persona").value) $("persona").value = s.persona ?? "";
-  if ($("sheet").hidden) { lines = [...(c?.money ?? [])]; drawLines(false); }
+  if (s.persona && !s.personaUsable) $("current").insertAdjacentHTML("beforeend", `<p class="warn">Your description mentions something private, so your assistant will not use it.</p>`);
 
-  $("notes").innerHTML = "";
-  if (!s.notes.length) $("notes").innerHTML = `<li class="muted">Nothing yet. Bring in your payslip to begin.</li>`;
+  $("notes").innerHTML = s.notes.length ? "" : `<li>Nothing yet. Bring in your payslip to begin.</li>`;
   s.notes.forEach((n) => {
     const li = document.createElement("li");
     li.innerHTML = `<time>${new Date(n.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>`;
     li.append(document.createTextNode(n.text));
     $("notes").append(li);
   });
-
-  $("votes").innerHTML = s.votes.length
-    ? `<table><thead><tr><th>Round</th><th>What it said</th></tr></thead><tbody>${s.votes.map((v) => `<tr><td>${{ A: "Can you take it?", B: "How much you like it", C: "Final yes" }[v.phase]}</td><td></td></tr>`).join("")}</tbody></table>`
-    : `<p class="muted" style="margin-top:0.6rem">No answers yet.</p>`;
-  $("votes").querySelectorAll("tbody td:last-child").forEach((td, i) => {
-    const v = s.votes[i];
-    td.textContent = v.ids.map((id, k) => `${id}: ${v.abstained[k] ? "declined to answer" : typeof v.answers[k] === "boolean" ? (v.answers[k] ? "yes" : "no") : v.answers[k] + "/10"}`).join("; ");
+  $("votes").innerHTML = s.votes.length ? `<table class="votes"><thead><tr><th>Round</th><th>What it said</th></tr></thead><tbody>${s.votes.map(() => `<tr><td></td><td></td></tr>`).join("")}</tbody></table>` : `<p class="msg">No answers yet.</p>`;
+  $("votes").querySelectorAll("tbody tr").forEach((tr, k) => {
+    const v = s.votes[k];
+    tr.children[0].textContent = PHASES[v.phase];
+    tr.children[1].textContent = v.ids.map((id, j) => `${id}: ${v.abstained[j] ? "declined to answer" : typeof v.answers[j] === "boolean" ? (v.answers[j] ? "yes" : "no") : v.answers[j] + "/10"}`).join("; ");
   });
 
-  $("auditButtons").innerHTML = "";
-  s.people.filter((x) => x !== s.name).forEach((x) => {
-    const b = document.createElement("button");
-    b.className = "quiet";
-    b.type = "button";
-    b.textContent = `Check ${cap(x)}'s assistant`;
-    b.onclick = () => audit(x, b);
-    $("auditButtons").append(b);
-  });
+  const n = s.privateNote;
+  $("note").hidden = !n;
+  if (n) {
+    $("h-note").textContent = n.title;
+    $("noteLines").innerHTML = n.lines.map((l) => `<li>${esc(l)}</li>`).join("");
+  }
 
-  const picked = $("ckpt").value;
-  $("ckpt").innerHTML = s.checkpoints.length ? s.checkpoints.map((x) => `<option>${x}</option>`).join("") : `<option value="">No checkpoints yet</option>`;
-  if (s.checkpoints.includes(picked)) $("ckpt").value = picked;
+  const picked = $("target").value;
+  $("target").innerHTML = s.people.filter((x) => x !== s.name).map((x) => `<option value="${esc(x)}">${esc(cap(x))}'s assistant</option>`).join("");
+  if (picked) $("target").value = picked;
+  const ck = $("ckpt").value;
+  $("ckpt").innerHTML = s.checkpoints.length ? s.checkpoints.map((x) => `<option>${esc(x)}</option>`).join("") : `<option value="">No checkpoints yet</option>`;
+  if (s.checkpoints.includes(ck)) $("ckpt").value = ck;
   $("rewind").disabled = !s.checkpoints.length;
   $("askMe").checked = s.approve === "ask";
   $("nosy").checked = s.nosy;
   $("liar").checked = s.liar;
   $("start").disabled = s.running || !c;
+  $("start").textContent = s.running ? "The hunt is running" : "Start the hunt";
+  if (!c) $("startMsg").textContent = "Save your rules first, so your assistant knows your budget.";
+  else if ($("startMsg").textContent.startsWith("Save your rules")) $("startMsg").textContent = "";
   $("laterMsg").textContent = s.schedule ? `Your assistant will start the hunt at ${new Date(s.schedule.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : "";
 
   $("approval").innerHTML = "";
   if (s.pending) {
-    const d = document.createElement("div");
-    d.className = "ask-card";
-    d.innerHTML = `<h2>Your assistant is about to say yes</h2><p></p><div class="row"><button type="button">Say yes</button><button class="quiet" type="button">Say no</button></div>`;
+    const d = document.createElement("section");
+    d.className = "ask";
+    d.innerHTML = `<div><h2>Your assistant is about to say yes</h2><p></p></div><div class="btns"><button class="btn yellow" type="button">Say yes</button><button class="btn line" type="button">Say no</button></div>`;
     d.querySelector("p").textContent = `The table settled on ${s.pending.planId}. Nobody will know if you say no.`;
     const [yes, no] = d.querySelectorAll("button");
     yes.onclick = () => api("answer", { yes: true }).then(refresh);
@@ -273,10 +390,14 @@ function render() {
 async function refresh() {
   try {
     state = await api("state");
+    $("body").hidden = false;
     render();
-  } catch {
-    document.querySelector(".page").innerHTML = `<h1>This page belongs to someone else</h1><p class="muted" style="margin-top:0.6rem">Open the link your assistant gave you. It ends with your own key.</p>`;
-    clearInterval(timer);
+  } catch (e) {
+    if (e.status === 401 || !key) {
+      $("body").hidden = true;
+      $("locked").hidden = false;
+      clearInterval(timer);
+    }
   }
 }
 
@@ -286,25 +407,29 @@ async function loadPayslip(body) {
     const r = await api("payslip", body);
     lines = r.money;
     employer = r.employer;
-    $("slipMsg").textContent = `${r.money.length} line${r.money.length === 1 ? "" : "s"} from ${r.from}. Check them, then save.`;
-    const base = draft ?? state.constraints ?? BLANK;
-    const secretWords = employer && !base.secretWords.includes(employer) ? [...base.secretWords, employer] : base.secretWords;
+    editing = true;
+    drawSlip();
+    $("slipMsg").textContent = `${r.money.length} line${r.money.length === 1 ? "" : "s"} from ${r.from}. Check them, then save your rules.`;
+    const words = $("secret").value.split(",").map((x) => x.trim()).filter(Boolean);
+    if (employer && !words.includes(employer)) words.push(employer);
+    $("secret").value = words.join(", ");
     const told = !!state.constraints;
-    showSheet({ ...base, money: r.money, secretWords, ...(!told && r.suggested ? { maxShare: r.suggested } : {}) });
+    if (!told && r.suggested) $("maxShare").value = r.suggested;
     $("suggest").hidden = !r.suggested;
-    if (r.suggested) $("suggest").textContent = `People usually keep rent to about a third of take home pay. For you that is about ${gbp(r.suggested)} a month${told ? ". Your own number is kept" : ", so that is filled in until you change it"}. ${employer ? `"${employer}" was added to the words it must never say.` : ""}`;
+    if (r.suggested) $("suggestText").innerHTML = `People usually keep rent to about a third of take home pay. For you that is about <strong class="num">${gbp(r.suggested)}</strong> a month. ${told ? "Your own number is kept." : "It is filled in until you change it."} ${employer ? `“${esc(employer)}” was added to the words your assistant must never say.` : ""}`;
   } catch (e) { $("slipMsg").textContent = e.message; }
 }
 $("fromBox").onclick = () => loadPayslip({});
-$("pasteSlip").onclick = () => { $("slip").hidden = false; $("slipRow").hidden = false; $("slip").focus(); };
+$("pasteSlip").onclick = () => { $("pasteBox").hidden = false; $("slip").focus(); };
 $("readSlip").onclick = () => loadPayslip({ text: $("slip").value });
 
 $("read").onclick = async () => {
   $("sayMsg").textContent = "Reading…";
   try {
     const r = await api("say", { text: $("say").value });
-    showSheet(r.constraints, r.via);
-    $("sayMsg").textContent = "Check it, then give it to your assistant.";
+    fillSheet(r.constraints, r.via);
+    if (r.constraints.money?.length && !lines.length) { lines = r.constraints.money; editing = true; drawSlip(); }
+    $("sayMsg").textContent = "Here is what it understood.";
   } catch (e) { $("sayMsg").textContent = e.message; }
 };
 
@@ -319,7 +444,7 @@ $("mic").onclick = async () => {
     recorder.onstop = async () => {
       stream.getTracks().forEach((t) => t.stop());
       recorder = null;
-      $("mic").textContent = "Say it out loud";
+      $("mic").querySelector("span").textContent = "Say it out loud";
       $("mic").classList.remove("rec");
       $("sayMsg").textContent = "Listening back…";
       const blob = new Blob(parts, { type: parts[0]?.type || "audio/webm" });
@@ -327,11 +452,11 @@ $("mic").onclick = async () => {
       const j = await r.json();
       if (!r.ok) { $("sayMsg").textContent = j.error; return; }
       $("say").value = j.transcript;
-      showSheet(j.constraints, j.via);
-      $("sayMsg").textContent = "Heard you. Check it, then give it to your assistant.";
+      fillSheet(j.constraints, j.via);
+      $("sayMsg").textContent = "Heard you. Here is what it understood.";
     };
     recorder.start();
-    $("mic").textContent = "Stop and send";
+    $("mic").querySelector("span").textContent = "Stop and send";
     $("mic").classList.add("rec");
     $("sayMsg").textContent = "Recording…";
   } catch { $("sayMsg").textContent = "Your browser did not allow the microphone."; }
@@ -340,21 +465,21 @@ $("mic").onclick = async () => {
 $("sheet").onsubmit = async (ev) => {
   ev.preventDefault();
   const prefer = {};
-  PREF_KEYS.forEach((k) => { const v = Number($("p-" + k).value); if (v) prefer[k] = v; });
+  KEYS.forEach((k) => { const el = $("p-" + k); const v = el ? Number(el.value) : 0; if (v) prefer[k] = v; });
   const c = {
-    ...draft,
+    ...BLANK,
+    ...(state.constraints ?? {}),
     maxShare: Number($("maxShare").value),
     maxAnswers: Number($("max").value),
-    dealbreakers: [...$("deal").querySelectorAll("input:checked")].map((i) => i.value),
+    dealbreakers: [...$("deal").querySelectorAll("input:checked")].map((x) => x.value),
     prefer,
     money: lines,
     secretWords: $("secret").value.split(",").map((x) => x.trim()).filter(Boolean),
   };
   try {
     await api("confirm", { constraints: c, persona: $("persona").value.trim() });
-    $("sheet").hidden = true;
-    draft = null;
-    $("sayMsg").textContent = "Your assistant has it.";
+    editing = false;
+    $("via").textContent = "Saved. Your assistant has it.";
     $("slipMsg").textContent = "";
     $("suggest").hidden = true;
     refresh();
@@ -364,7 +489,7 @@ $("sheet").onsubmit = async (ev) => {
 $("start").onclick = async () => {
   try {
     await api("start", { goal: $("goal").value });
-    $("startMsg").innerHTML = `Started. <a href="/window">Watch the table</a>.`;
+    $("startMsg").innerHTML = `Started. <a href="/window">Watch the shared board</a>.`;
     refresh();
   } catch (e) { $("startMsg").textContent = e.message; }
 };
@@ -375,18 +500,23 @@ $("later").onclick = async () => {
   refresh();
 };
 
-async function audit(p, btn) {
-  btn.disabled = true;
-  $("auditMsg").className = "msg muted";
-  $("auditMsg").textContent = `Taking ${cap(p)}'s assistant back to its sealed checkpoint…`;
+$("audit").onclick = async () => {
+  const p = $("target").value;
+  if (!p) return;
+  const v = $("verdict");
+  $("audit").disabled = true;
+  v.hidden = false;
+  v.className = "verdict wait";
+  v.textContent = `Taking ${cap(p)}'s assistant back to its sealed checkpoint…`;
   try {
     const r = await api("audit", { target: p });
     const ok = r.result === "PASS";
-    $("auditMsg").className = "msg " + (ok ? "passed" : "blocked");
-    $("auditMsg").textContent = ok ? `Pass. ${cap(p)}'s assistant answered exactly as its sealed budget and rules say.` : `Fail. ${cap(p)}'s assistant did not answer the way its sealed budget and rules say (${r.result.replace("FAIL ", "").replaceAll("_", " ")}).`;
-  } catch (e) { $("auditMsg").textContent = e.message; }
-  btn.disabled = false;
-}
+    v.className = "verdict " + (ok ? "pass" : "fail");
+    v.innerHTML = `<b>${ok ? "PASS" : "FAIL"}</b><span></span>`;
+    v.querySelector("span").textContent = ok ? `${cap(p)}'s assistant answered exactly as its sealed rules say.` : `${cap(p)}'s assistant did not answer the way its sealed rules say (${r.result.replace("FAIL ", "").replaceAll("_", " ")}).`;
+  } catch (e) { v.className = "verdict fail"; v.textContent = e.message; }
+  $("audit").disabled = false;
+};
 
 $("rewind").onclick = async () => {
   const id = $("ckpt").value;
@@ -398,8 +528,8 @@ $("rewind").onclick = async () => {
 $("askMe").onchange = (e) => api("settings", { approve: e.target.checked ? "ask" : "auto" });
 $("nosy").onchange = (e) => api("settings", { nosy: e.target.checked });
 $("liar").onchange = (e) => api("settings", { liar: e.target.checked });
-refresh();
-const timer = setInterval(refresh, 2500);
+if (!key) { $("locked").hidden = false; } else refresh();
+const timer = setInterval(() => { if (key) refresh(); }, 2500);
 </script>
 </body>
 </html>
