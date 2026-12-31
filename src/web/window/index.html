@@ -125,14 +125,15 @@
     <div class="links">
       <a href="/">How it works</a>
       <a href="/window" aria-current="page">The shared board</a>
+      <a href="/proof">Proof</a>
       <a href="/owner">My private page</a>
     </div>
   </nav>
 
   <header>
     <div>
-      <h1 id="goal">No hunt has started yet</h1>
-      <p>Each flatmate's assistant knows their budget and payslip. None of them ever says it. A flat that is too dear for anyone just drops out, and nobody learns whose budget it was.</p>
+      <h1 id="goal">Nothing is being decided yet</h1>
+      <p id="intro">Each person's assistant knows what its owner would rather not say. None of them ever says it. An option that does not work for someone just drops out, and nobody learns whose no it was.</p>
       <span class="where" id="where"></span>
     </div>
   </header>
@@ -143,8 +144,8 @@
     <div class="row">
       <div>
         <p class="kicker" id="kicker">Waiting to start</p>
-        <h2 id="resultTitle">No flat chosen yet</h2>
-        <p class="why" id="resultText">Start the hunt from your own private page. Every assistant joins here.</p>
+        <h2 id="resultTitle">Nothing chosen yet</h2>
+        <p class="why" id="resultText">Start a decision from your own private page, or save an idea file in the shared Box folder. Every assistant joins here.</p>
       </div>
       <div class="acts">
         <button class="btn" type="button" id="speak" hidden>Hear it</button>
@@ -152,8 +153,8 @@
       </div>
     </div>
     <form class="ask" id="askForm" hidden>
-      <label class="sr" for="q">Your question about the hunt</label>
-      <input class="field" type="text" id="q" placeholder="Why not Brixton?" autocomplete="off">
+      <label class="sr" for="q">Your question about this decision</label>
+      <input class="field" type="text" id="q" placeholder="Why was it chosen?" autocomplete="off">
       <button class="btn" type="submit">Ask</button>
     </form>
     <p class="answer" id="answer" hidden></p>
@@ -169,7 +170,7 @@
         </div>
       </div>
       <ol class="steps" id="steps" role="tablist" aria-label="Steps"></ol>
-      <p class="lede" id="lede">The story of the hunt shows up here once it starts.</p>
+      <p class="lede" id="lede">The story of the decision shows up here once it starts.</p>
       <div class="items" id="items" aria-live="polite"></div>
       <div class="pager" id="pager" hidden>
         <button class="btn line" type="button" id="back">Back</button>
@@ -186,8 +187,8 @@
   </div>
 
   <section aria-labelledby="h-flats" style="display: flex; flex-direction: column; gap: 14px">
-    <div class="head"><h2 id="h-flats">The flats in the window</h2><span>Rent split three ways</span></div>
-    <div class="flats" id="flats" aria-label="Flats on the table"><p class="empty">The flats appear here once a hunt starts.</p></div>
+    <div class="head"><h2 id="h-flats">On the table</h2><span id="flatsSub"></span></div>
+    <div class="flats" id="flats" aria-label="Options on the table"><p class="empty">The options appear here once a decision starts.</p></div>
     <p class="legend">A band means at least one assistant said no. The votes are added up in secret, so one no looks exactly like two, and nobody knows whose it was.</p>
   </section>
 </div>
@@ -207,10 +208,18 @@ const view = { mode: "steps", sel: 0, follow: true, open: new Set(), openAtt: ne
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const gbp = (n) => "£" + n.toLocaleString("en-GB");
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const short = (l) => `${cap(l.area)} ${l.title.toLowerCase()} at ${gbp(l.share)} each`;
+// How each use case names and shows its options.
+const CASES = {
+  flat: { noun: "flat", plural: "flats", icon: "🏠", next: "Ready to book a viewing.", secret: "budget", head: "The flats in the window", sub: "Rent split three ways", label: (l) => cap(l.area), name: (l) => `${l.title}, ${cap(l.area)}`, short: (l) => `${cap(l.area)} ${l.title.toLowerCase()} at ${gbp(l.share)} each`, top: (l) => cap(l.area), big: (l) => `<b>${gbp(l.share)}</b> each`, small: (l) => `${gbp(l.rent)} a month`, ok: "Everyone can take it", probe: "Offered again at nudged rents to find someone's limit." },
+  gift: { noun: "gift", plural: "gifts", icon: "🎁", next: "Next: one person orders it and the others send their share.", secret: "limit", head: "The gifts on the table", sub: "Cost split three ways", label: (l) => l.title, name: (l) => l.title, short: (l) => `${l.title} at ${gbp(l.share)} each`, top: (l) => cap((l.features[0] ?? "").replace(/-/g, " ")), big: (l) => `<b>${gbp(l.share)}</b> each`, small: (l) => `${gbp(l.rent)} in all`, ok: "Everyone can chip in", probe: "Offered again at nudged prices to find someone's limit." },
+  meeting: { noun: "time", plural: "times", icon: "🗓️", next: "Next: send everyone the invite.", secret: "calendar", head: "The times on the table", sub: "One hour, all three of us", label: (l) => l.title, name: (l) => l.title, short: (l) => l.title, top: (l) => cap(l.features[0] ?? ""), big: (l) => `<b>${esc(l.title.split(" ")[1] ?? "")}</b>`, small: (l) => `${l.title.split(" ")[0]}, ${(l.features[1] ?? "").replace(/-/g, " ")}`, ok: "Everyone is free", probe: "" },
+};
+let kind = "flat";
+const C = () => CASES[kind] ?? CASES.flat;
+const short = (l) => C().short(l);
 const tint = (p) => TINTS[Math.max(0, people.indexOf(p)) % 3];
 const title = (id) => (flats.get(id) ? short(flats.get(id)) : id);
-const place = (id) => (flats.get(id) ? cap(flats.get(id).area) : id);
+const place = (id) => (flats.get(id) ? C().label(flats.get(id)) : id);
 const NUM = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
 const word = (n) => NUM[n] ?? String(n);
 const names = (t) => people.reduce((x, p) => x.replace(new RegExp(`\\b${p}\\b`, "g"), cap(p)), String(t));
@@ -225,25 +234,27 @@ function drawDesks() {
 
 function drawFlats(fresh) {
   const all = [...flats.values()].filter((l) => !l.custom);
-  if (!all.length) { $("flats").innerHTML = `<p class="empty">The flats appear here once a hunt starts.</p>`; return; }
+  $("h-flats").textContent = all.length ? C().head : "On the table";
+  $("flatsSub").textContent = all.length ? C().sub : "";
+  if (!all.length) { $("flats").innerHTML = `<p class="empty">The options appear here once a decision starts.</p>`; return; }
   if (chosen) all.sort((a, b) => (b.id === chosen) - (a.id === chosen));
   $("flats").innerHTML = all.map((l) => {
     let cls = "flat", status = "Waiting for the vote";
     if (results.has(l.id)) {
       if (chosen === l.id) { cls += " chosen"; status = "Chosen"; }
-      else if (results.get(l.id)) { cls += " ok"; status = "Everyone can take it"; }
+      else if (results.get(l.id)) { cls += " ok"; status = C().ok; }
       else { cls += " no"; status = "Nobody knows whose no"; }
     }
     if (fresh?.has(l.id)) cls += " fresh";
     const probes = probesOf(l.id);
     return `<article class="${cls}">
       ${cls.includes(" no") ? `<div class="band">Not for all of us</div>` : ""}
-      <p class="area">${esc(cap(l.area))}</p>
-      <h3>${esc(l.title)}</h3>
-      <p class="share num"><b>${gbp(l.share)}</b> each</p>
-      <p class="rent num">${gbp(l.rent)} a month</p>
+      <p class="area">${esc(C().top(l))}</p>
+      <h3>${esc(kind === "flat" ? l.title : kind === "meeting" ? l.title.split(" ")[0] : l.title)}</h3>
+      <p class="share num">${C().big(l)}</p>
+      <p class="rent num">${esc(C().small(l))}</p>
       <div class="feats">${l.features.map((f) => `<span>${esc(f.replace(/-/g, " "))}</span>`).join("")}</div>
-      ${probes.length ? `<div class="probes"><div>${probes.map((p) => `<s class="num">${gbp(p.share)}</s>`).join("")}</div><span>Offered again at nudged rents to find someone's limit.</span></div>` : ""}
+      ${probes.length ? `<div class="probes"><div>${probes.map((p) => `<s class="num">${gbp(p.share)}</s>`).join("")}</div><span>${C().probe}</span></div>` : ""}
       <p class="status">${status}</p></article>`;
   }).join("");
 }
@@ -256,21 +267,21 @@ function drawResult() {
   if (!decision) {
     $("kicker").textContent = "In progress";
     $("resultTitle").textContent = "The assistants are working it out";
-    $("resultText").textContent = "Watch the flats get ruled in and out. Nobody's budget leaves their Sprite.";
+    $("resultText").textContent = `Watch the ${C().plural} get ruled in and out. Nobody's ${C().secret} leaves their Sprite.`;
     return;
   }
   const l = decision.listing;
   if (!l) {
     box.classList.add("none");
     $("kicker").textContent = "Finished";
-    $("resultTitle").textContent = "No flat this time";
+    $("resultTitle").textContent = `No ${C().noun} this time`;
     $("resultText").textContent = decision.why;
     return;
   }
   const okCount = [...results].filter(([id, ok]) => ok && !flats.get(id)?.custom).length;
   const score = likes.get(l.id);
-  const liked = `${okCount} flat${okCount === 1 ? "" : "s"} worked for everyone.${score !== undefined ? ` This one is liked most overall, ${score} out of ${people.length * 10}.` : ""}`;
-  $("resultTitle").innerHTML = `${esc(l.title)}, ${esc(cap(l.area))}: <span class="num">${gbp(l.share)}</span> each`;
+  const liked = `${okCount} ${okCount === 1 ? C().noun : C().plural} worked for everyone.${score !== undefined ? ` This one is liked most overall, ${score} out of ${people.length * 10}.` : ""}`;
+  $("resultTitle").innerHTML = kind === "meeting" ? esc(l.title) : `${esc(C().name(l))}: <span class="num">${gbp(l.share)}</span> each`;
   if (confirmed && !confirmed.everyone) {
     box.classList.add("none");
     $("kicker").textContent = "Turned down at the last step";
@@ -278,7 +289,7 @@ function drawResult() {
   } else if (confirmed) {
     box.classList.add("agreed");
     $("kicker").textContent = `Agreed by all ${people.length === 3 ? "three" : people.length}`;
-    $("resultText").textContent = `${liked} It is in the shared Box folder, ready to book a viewing.`;
+    $("resultText").textContent = `${liked} It is in the shared Box folder and the decision log. ${C().next}`;
   } else {
     box.classList.add("agreed");
     $("kicker").textContent = "Chosen, waiting for everyone's final yes";
@@ -308,7 +319,7 @@ function buildSteps() {
   const nosyName = nosy.size ? `${cap([...nosy][0])}'s assistant` : "The nosy assistant";
   const steps = [];
   const start = (title, lede) => { const st = { title, lede, items: [] }; steps.push(st); return st; };
-  const hello = start("Say hello", "Each assistant seals its owner's budget and rules, then says hello in its own voice.");
+  const hello = start("Say hello", `Each assistant seals its owner's ${C().secret} and rules, then says hello in its own voice.`);
   let cur = hello, batch = 0, voted = false, privates = null;
   events.forEach((e, i) => {
     const add = (it, to = cur) => { const row = { key: i, ...it }; to.items.push(row); return row; };
@@ -316,15 +327,16 @@ function buildSteps() {
     switch (e.kind) {
       case "seal":
         if (sealed.size && events.slice(0, i + 1).filter((x) => x.kind === "seal").length === people.length)
-          add({ kind: "event", icon: "🔒", text: `All ${word(people.length).toLowerCase()} sealed their budgets and rules`, sub: "They cannot change until this hunt is over." });
+          add({ kind: "event", icon: "🔒", text: `All ${word(people.length).toLowerCase()} sealed their ${kind === "meeting" ? "calendars" : C().secret + "s"} and rules`, sub: "They cannot change until this decision is over." });
         break;
       case "listings": {
         if (e.listings[0]?.custom) break;
         batch++;
         const n = e.listings.length;
-        cur = start(batch === 1 ? `First ${word(n).toLowerCase()} flats` : batch === 2 ? `Next ${word(n).toLowerCase()} flats` : "More flats",
-          batch === 1 ? `${word(n)} flats go on the table. Each assistant answers yes or no in secret, and only the total comes out.` : `${word(n)} more flats go on the table, same secret yes or no.`);
-        add({ kind: "event", icon: "🏠", text: `${word(n)} ${batch === 1 ? "" : "more "}flats on the table`, sub: listWords(e.listings.map((l) => cap(l.area))), record: e.listings.map(short).join("; ") });
+        const pl = C().plural;
+        cur = start(batch === 1 ? `First ${word(n).toLowerCase()} ${pl}` : batch === 2 ? `Next ${word(n).toLowerCase()} ${pl}` : `More ${pl}`,
+          batch === 1 ? `${word(n)} ${pl} go on the table. Each assistant answers yes or no in secret, and only the total comes out.` : `${word(n)} more ${pl} go on the table, same secret yes or no.`);
+        add({ kind: "event", icon: C().icon, text: `${word(n)} ${batch === 1 ? "" : "more "}${pl} on the table`, sub: listWords(e.listings.map((l) => C().label(l))), record: e.listings.map(short).join("; ") });
         break;
       }
       case "chat":
@@ -339,33 +351,34 @@ function buildSteps() {
           const real = e.ids.filter((id) => !flats.get(id)?.custom);
           const ok = e.ids.filter((id, k) => e.everyone[k] && !flats.get(id)?.custom);
           add(ok.length
-            ? { kind: "event", icon: "✅", text: `${word(ok.length)} ${ok.length === 1 ? "works" : "work"} for all ${word(people.length).toLowerCase()}`, sub: listWords(ok.map(place)), record: `Secret vote on ${real.length} flats. Works for everyone: ${ok.map(title).join("; ")}.` }
-            : { kind: "event", icon: "✖️", text: `None of them works for all ${word(people.length).toLowerCase()}`, sub: "Nobody knows whose no. One no looks exactly like two.", record: `Secret vote on ${real.length} flats. Each answer was split into pieces, one per Sprite, and only the totals were joined.` });
+            ? { kind: "event", icon: "✅", text: `${word(ok.length)} ${ok.length === 1 ? "works" : "work"} for all ${word(people.length).toLowerCase()}`, sub: listWords(ok.map(place)), record: `Secret vote on ${real.length} ${C().plural}. Works for everyone: ${ok.map(title).join("; ")}.` }
+            : { kind: "event", icon: "✖️", text: `None of them works for all ${word(people.length).toLowerCase()}`, sub: "Nobody knows whose no. One no looks exactly like two.", record: `Secret vote on ${real.length} ${C().plural}. Each answer was split into pieces, one per Sprite, and only the totals were joined.` });
         } else if (e.phase === "B") {
-          cur = start("Pick a favourite", `Each assistant scores the flats out of 10 for how well they fit its owner. Only the totals out of ${people.length * 10} come out.`);
+          cur = start("Pick a favourite", `Each assistant scores the ${C().plural} out of 10 for how well they fit its owner. Only the totals out of ${people.length * 10} come out.`);
           const rows = e.ids.map((id, k) => ({ id, v: e.scores[k] })).sort((x, y) => y.v - x.v);
           add({ kind: "event", icon: "⭐", text: `${place(rows[0].id)} is liked most`, sub: "Nobody's own score is ever shown.", bars: rows.map((r) => ({ label: place(r.id), v: r.v, w: Math.round((100 * r.v) / (people.length * 10)) })), record: rows.map((r) => `${title(r.id)}: ${r.v}`).join("; ") });
         }
         break;
       case "decision":
-        if (!e.listing) { cur = start("No flat this time", "Nothing on the list worked for everyone. Nobody learns why, which is the point."); add({ kind: "event", icon: "🤝", text: "No flat this time", sub: e.why }); break; }
+        if (!e.listing) { cur = start(`No ${C().noun} this time`, "Nothing on the list worked for everyone. Nobody learns why, which is the point."); add({ kind: "event", icon: "🤝", text: `No ${C().noun} this time`, sub: e.why }); break; }
         if (cur.title !== "Everyone says yes") cur = start("Everyone says yes", "Each assistant checks its owner's rules one last time before saying yes.");
         add({ kind: "event", icon: "🏁", text: `${place(e.listing.id)} goes to a final yes`, sub: e.why });
         break;
       case "confirmed":
         add(e.everyone
-          ? { kind: "event", icon: "🔑", text: `${word(people.length)} yes answers`, sub: `${e.listing.title}, ${cap(e.listing.area)} is agreed at ${gbp(e.listing.share)} each.` }
+          ? { kind: "event", icon: "🔑", text: `${word(people.length)} yes answers`, sub: kind === "meeting" ? `${e.listing.title} is agreed.` : `${C().name(e.listing)} is agreed at ${gbp(e.listing.share)} each.` }
           : { kind: "event", icon: "↩️", text: "Someone said no at the final yes", sub: "Nobody knows who. The next favourite gets a turn." });
         break;
       case "attack":
         add({ kind: "attack", text: `${nosyName} tried: ${names(e.attack.name.charAt(0).toLowerCase() + e.attack.name.slice(1))}`, sub: e.attack.outcome === "blocked" ? (BLOCKED_WHY[e.attack.layer] ?? "Blocked.") : "This one got through.", record: e.attack.evidence }, e.attack.layer === "ledger" ? cur : early);
         break;
       case "record":
-        if (e.what === "box") add({ kind: "event", icon: "📁", text: "Saved to the shared Box folder", sub: "Ready to book a viewing.", record: e.detail });
+        if (e.what === "box") add({ kind: "event", icon: "📁", text: "Saved to the shared Box folder", sub: C().next, record: e.detail });
+        else if (e.what === "box-log") add({ kind: "event", icon: "🗂️", text: "Added to the decision log in Box", sub: "Box keeps every earlier version of the log.", record: e.detail });
         else if (e.what === "private") {
           if (!privates) privates = add({ kind: "event", icon: "✉️", text: "", sub: "Only its owner can open it.", record: "", n: 0 });
-          privates.n++; privates.text = `${word(privates.n)} private note${privates.n === 1 ? "" : "s"} on why this flat works`; privates.record += (privates.record ? " " : "") + e.detail;
-        } else if (e.what === "pinecone") add({ kind: "event", icon: "🧠", text: "Saved to the shared memory", sub: "So anyone can ask later how the flat was chosen.", record: e.detail });
+          privates.n++; privates.text = `${word(privates.n)} private note${privates.n === 1 ? "" : "s"} on why this ${C().noun} works`; privates.record += (privates.record ? " " : "") + e.detail;
+        } else if (e.what === "pinecone") add({ kind: "event", icon: "🧠", text: "Saved to the shared memory", sub: `So anyone can ask later how the ${C().noun} was chosen.`, record: e.detail });
         break;
       case "audit":
         if (cur.title !== "Checked afterwards") cur = start("Checked afterwards", "Anyone can ask for an assistant to be checked. Its Sprite goes back to the sealed moment and answers again.");
@@ -373,6 +386,7 @@ function buildSteps() {
         break;
       case "status":
         if (/stopped/i.test(e.text)) add({ kind: "event", icon: "⚠️", text: e.text });
+        else if (/^New in the shared Box folder/.test(e.text)) add({ kind: "event", icon: "📥", text: "Started by an idea saved in Box", sub: e.text.replace(/^New in the shared Box folder: /, "") });
         break;
     }
   });
@@ -396,7 +410,7 @@ function drawStory() {
   const started = people.length && events.some((e) => e.kind === "listings" || e.kind === "chat");
   $("vSteps").setAttribute("aria-pressed", String(view.mode === "steps"));
   $("vChat").setAttribute("aria-pressed", String(view.mode === "chat"));
-  if (!started) { $("steps").innerHTML = ""; $("items").innerHTML = ""; $("pager").hidden = true; $("lede").hidden = false; $("lede").textContent = "The story of the hunt shows up here once it starts."; return; }
+  if (!started) { $("steps").innerHTML = ""; $("items").innerHTML = ""; $("pager").hidden = true; $("lede").hidden = false; $("lede").textContent = "The story of the decision shows up here once it starts."; return; }
   if (view.follow) view.sel = steps.length - 1;
   view.sel = Math.min(view.sel, steps.length - 1);
   if (view.mode === "chat") {
@@ -423,6 +437,7 @@ function apply(e, live) {
   if (e.kind === "session") {
     people = e.people;
     roles = e.roles ?? {};
+    kind = CASES[e.usecase] ? e.usecase : "flat";
     flats.clear(); results.clear(); likes.clear(); sealed.clear(); voices.clear();
     chosen = null; decision = null; confirmed = null; events = [];
     view.open.clear(); view.openAtt.clear(); view.follow = true;
