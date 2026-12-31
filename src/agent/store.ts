@@ -1,7 +1,7 @@
 /** Public log (the same on every agent) and the private vote log (only this agent). */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Event, Slot } from "../shared/types.ts";
+import type { Event, Listing } from "../shared/types.ts";
 
 export type VoteRecord = {
   session: string;
@@ -45,20 +45,20 @@ export function publicState(events: Event[]) {
   let people: string[] = [];
   let convener = "";
   const commitments: Record<string, string> = {};
-  let companies: Record<string, string> = {};
-  const slots = new Map<string, Slot>();
-  const outcomes: { slot: Slot; everyone: boolean }[] = [];
+  let roles: Record<string, string> = {};
+  const listings = new Map<string, Listing>();
+  const outcomes: { listing: Listing; everyone: boolean }[] = [];
   const shareHashes: Record<string, Record<string, Record<string, string>>> = {};
-  let decision: Slot | null = null;
+  let decision: Listing | null = null;
   for (const e of events) {
     if (e.kind === "session") {
-      session = e.session; goal = e.goal; people = e.people; convener = e.convener; companies = e.companies ?? {};
+      session = e.session; goal = e.goal; people = e.people; convener = e.convener; roles = e.roles ?? {};
     }
     if (e.kind === "seal") commitments[e.from] = e.commitment;
-    if (e.kind === "candidates") for (const s of e.slots) slots.set(s.id, s);
-    if (e.kind === "vote" && e.phase === "A" && e.everyone) e.ids.forEach((id, i) => outcomes.push({ slot: slots.get(id)!, everyone: e.everyone![i] }));
+    if (e.kind === "listings") for (const l of e.listings) listings.set(l.id, l);
+    if (e.kind === "vote" && e.phase === "A" && e.everyone) e.ids.forEach((id, i) => outcomes.push({ listing: listings.get(id)!, everyone: e.everyone![i] }));
     if (e.kind === "vote") shareHashes[e.round] = e.hashes;
-    if (e.kind === "decision") decision = e.slot;
+    if (e.kind === "decision") decision = e.listing;
   }
-  return { session, goal, people, convener, companies, commitments, slots, outcomes, shareHashes, decision };
+  return { session, goal, people, convener, roles, commitments, listings, outcomes, shareHashes, decision };
 }
