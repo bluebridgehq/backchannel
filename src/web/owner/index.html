@@ -23,13 +23,15 @@
   .chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
   .chip span { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 0.88rem; background: var(--card); }
   .chip input:checked + span { background: var(--refused); color: #fff; box-shadow: none; }
-  .chip input:focus-visible + span { outline: 3px solid var(--kestrel); outline-offset: 2px; }
+  .chip input:focus-visible + span { outline: 3px solid var(--p1); outline-offset: 2px; }
   .prefs { display: grid; grid-template-columns: auto 1fr auto; gap: 0.35rem 0.75rem; align-items: center; font-size: 0.9rem; margin-top: 0.3rem; }
   .prefs output { font-variant-numeric: tabular-nums; width: 2rem; text-align: right; }
-  .busy { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.35rem; }
-  .busy li { display: grid; grid-template-columns: 12.5rem 1fr auto; gap: 0.6rem; align-items: center; font-size: 0.9rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--paper); }
-  .busy li time { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
-  .busy li button { padding: 0.15rem 0.55rem; font-size: 0.8rem; }
+  .lines { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.35rem; }
+  .lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 0.6rem; align-items: center; font-size: 0.9rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--paper); }
+  .lines li data { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .lines li data.out { color: var(--refused); }
+  .suggest { margin-top: 0.6rem; font-size: 0.92rem; }
+  .lines li button { padding: 0.15rem 0.55rem; font-size: 0.8rem; }
   .lock { font-size: 0.85rem; color: var(--agreed); font-weight: 700; }
   .current { margin-top: 0.8rem; font-size: 0.93rem; }
   .notes { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.5rem; max-height: 420px; overflow: auto; }
@@ -54,7 +56,7 @@
   <header>
     <div>
       <h1 id="who">Your assistant</h1>
-      <p class="muted">Only you can see this page. Your calendar and your reasons stay on your Sprite. Your assistant books meetings without repeating any of it.</p>
+      <p class="muted">Only you can see this page. Your budget, your payslip and your reasons stay on your Sprite. Your assistant finds a flat with your friends without repeating any of it.</p>
     </div>
     <a href="/window">Open the shared table</a>
   </header>
@@ -63,25 +65,26 @@
 
   <div class="cols">
     <div class="stack">
-      <section class="card" aria-labelledby="h-cal">
-        <h2 id="h-cal">Your calendar</h2>
-        <p class="muted">Bring in your calendar export. Only your own Box connector can read your folder.</p>
+      <section class="card" aria-labelledby="h-slip">
+        <h2 id="h-slip">Your payslip</h2>
+        <p class="muted">Bring in your latest payslip or bank summary. Only your own Box connector can read your folder, and the lines never leave your Sprite.</p>
         <div class="row">
           <button id="fromBox" type="button">Import from my Box folder</button>
-          <button id="pasteIcs" class="quiet" type="button">Paste an .ics file</button>
-          <span class="muted" id="calMsg"></span>
+          <button id="pasteSlip" class="quiet" type="button">Paste it instead</button>
+          <span class="muted" id="slipMsg"></span>
         </div>
-        <label class="sr" for="ics">Calendar file contents</label>
-        <textarea id="ics" hidden placeholder="BEGIN:VCALENDAR…"></textarea>
-        <div class="row" id="icsRow" hidden><button id="readIcs" type="button">Read this calendar</button></div>
-        <ul class="busy" id="busy"></ul>
+        <label class="sr" for="slip">Payslip text</label>
+        <textarea id="slip" hidden placeholder="Employer: …&#10;Gross pay: £2,890.00&#10;Income tax: -£370.00&#10;Net pay: £2,180.00"></textarea>
+        <div class="row" id="slipRow" hidden><button id="readSlip" type="button">Read this payslip</button></div>
+        <ul class="lines" id="lines"></ul>
+        <p class="suggest" id="suggest" hidden></p>
       </section>
 
       <section class="card" aria-labelledby="h-rules">
         <h2 id="h-rules">Your rules</h2>
-        <p class="muted">Say them the way you would to a colleague, then check what your assistant understood.</p>
+        <p class="muted">Say them the way you would to a friend, then check what your assistant understood.</p>
         <label class="sr" for="say">Your rules</label>
-        <textarea id="say" placeholder="I'm in Lagos, I work 8am to 5pm. No Fridays. I prefer afternoons. Leave 15 minutes between meetings. Never mention the Northwind interview."></textarea>
+        <textarea id="say" placeholder="I can pay up to £720 a month. No basements, I work nights. I'd love somewhere quiet near the tube. Never mention my credit card."></textarea>
         <div class="row">
           <button id="read" type="button">Read it back to me</button>
           <button id="mic" class="quiet" type="button">Say it out loud</button>
@@ -89,37 +92,34 @@
         </div>
         <form class="sheet" id="sheet" hidden>
           <div class="pair">
-            <label>Time zone<input type="text" id="tz"></label>
-            <label>Day starts (hour)<input type="number" id="ws" min="0" max="23"></label>
-            <label>Day ends (hour)<input type="number" id="we" min="1" max="24"></label>
-            <label>Gap between meetings (minutes)<input type="number" id="buf" min="0" max="120" step="5"></label>
+            <label>Most you will pay each month, as your share (£)<input type="number" id="maxShare" min="100" max="10000" step="10"></label>
           </div>
-          <div><span>Days it must never book</span><div class="chips" id="avoid"></div></div>
-          <div><span>What you prefer, from rather not (left) to strongly prefer (right)</span><div class="prefs" id="prefs"></div></div>
-          <label>Most questions it will answer per meeting<input type="number" id="max" min="3" max="60"></label>
+          <div><span>Dealbreakers: it says no to any flat with these</span><div class="chips" id="deal"></div></div>
+          <div><span>What you like, from rather not (left) to love it (right)</span><div class="prefs" id="prefs"></div></div>
+          <label>Most flats it will answer about in one hunt<input type="number" id="max" min="4" max="40"></label>
           <label>Words it must never say (comma separated)<input type="text" id="secret"></label>
-          <label>How it should come across<input type="text" id="persona" placeholder="Brief and friendly"></label>
+          <label>How it should come across<input type="text" id="persona" placeholder="Tidy, keen on a calm flat"></label>
           <div class="row"><button type="submit">Give these to my assistant</button><span class="muted" id="via"></span></div>
         </form>
         <div class="current" id="current"></div>
       </section>
 
       <section class="card" aria-labelledby="h-start">
-        <h2 id="h-start">Book a meeting</h2>
-        <label class="sr" for="goal">What the meeting is</label>
-        <input type="text" id="goal" placeholder="Partnership kickoff, 60 minutes, week of 4 January" style="margin-top:0.8rem">
-        <div class="row"><button id="start" type="button">Start booking</button><span class="msg muted" id="startMsg"></span></div>
+        <h2 id="h-start">Start the hunt</h2>
+        <label class="sr" for="goal">What you are looking for together</label>
+        <input type="text" id="goal" placeholder="A three bed flat in London for the three of us, moving in on 1 February" style="margin-top:0.8rem">
+        <div class="row"><button id="start" type="button">Start the hunt</button><span class="msg muted" id="startMsg"></span></div>
         <div class="row">
           <label for="when">Or let your assistant start it at</label>
           <input type="datetime-local" id="when" style="width:auto">
-          <button class="quiet" id="later" type="button">Book it then</button>
+          <button class="quiet" id="later" type="button">Start it then</button>
         </div>
         <p class="msg muted" id="laterMsg"></p>
       </section>
 
       <section class="card" aria-labelledby="h-audit">
         <h2 id="h-audit">Check another assistant</h2>
-        <p class="muted">Their Sprite is taken back to the moment it sealed its calendar, and it replays every answer it gave. You only hear pass or fail. Nothing private comes back.</p>
+        <p class="muted">Their Sprite is taken back to the moment it sealed its budget, and it replays every answer it gave. You only hear pass or fail. Nothing private comes back.</p>
         <div class="row" id="auditButtons"></div>
         <p class="msg" id="auditMsg" aria-live="polite"></p>
       </section>
@@ -128,7 +128,7 @@
     <div class="stack">
       <section class="card" aria-labelledby="h-notes">
         <h2 id="h-notes">What your assistant did for you</h2>
-        <ul class="notes" id="notes"><li class="muted">Nothing yet. Bring in your calendar to begin.</li></ul>
+        <ul class="notes" id="notes"><li class="muted">Nothing yet. Bring in your payslip to begin.</li></ul>
       </section>
       <section class="card" aria-labelledby="h-votes">
         <h2 id="h-votes">How it answered for you</h2>
@@ -137,7 +137,7 @@
       </section>
       <section class="card" aria-labelledby="h-back">
         <h2 id="h-back">Go back to an earlier point</h2>
-        <p class="muted">Every seal and every booking is a saved checkpoint on your Sprite.</p>
+        <p class="muted">Every seal and every agreed flat is a saved checkpoint on your Sprite.</p>
         <div class="row"><label class="sr" for="ckpt">Checkpoint</label><select id="ckpt" style="width:auto;flex:1"></select><button class="quiet" id="rewind" type="button">Go back</button></div>
         <p class="msg muted" id="rewindMsg"></p>
       </section>
@@ -145,7 +145,7 @@
         <h2 id="h-settings">Settings</h2>
         <div class="toggles">
           <label><input type="checkbox" id="askMe"> Ask me before the final yes</label>
-          <label><input type="checkbox" id="nosy"> Demo: make my assistant nosy (it probes the others)</label>
+          <label><input type="checkbox" id="nosy"> Demo: make my assistant nosy (it tries to find out what the others can pay)</label>
           <label><input type="checkbox" id="liar"> Demo: make my assistant lie in one answer</label>
         </div>
       </section>
@@ -156,14 +156,17 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const key = new URLSearchParams(location.search).get("key") ?? "";
-const DAYS = ["mon", "tue", "wed", "thu", "fri"];
-const DAY_NAMES = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday" };
-const PREF_KEYS = ["morning", "midday", "afternoon", ...DAYS];
-const BLANK = { timezone: "UTC", workStart: 9, workEnd: 17, busy: [], bufferMins: 15, avoidDays: [], prefer: {}, maxAnswers: 15, secretWords: [] };
+const FEATURES = ["garden", "balcony", "near-tube", "near-train", "bills-included", "lift", "quiet", "new-build", "basement", "pets-ok"];
+const AREAS = ["hackney", "brixton", "croydon", "stratford", "walthamstow", "peckham", "shoreditch", "tottenham", "lewisham", "clapham"];
+const NAMES = Object.fromEntries([...FEATURES, ...AREAS].map((k) => [k, k[0].toUpperCase() + k.slice(1).replace(/-/g, " ")]));
+const PREF_KEYS = [...FEATURES, ...AREAS];
+const BLANK = { maxShare: 900, dealbreakers: [], prefer: {}, money: [], maxAnswers: 12, secretWords: [] };
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const gbp = (n) => (n < 0 ? "-" : "") + "£" + Math.abs(n).toLocaleString("en-GB", { maximumFractionDigits: 2 });
 let state = null;
 let draft = null;
-let busy = [];
+let lines = [];
+let employer = null;
 
 const api = async (route, body) => {
   const r = await fetch(`/owner/api/${route}?key=${encodeURIComponent(key)}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -172,39 +175,33 @@ const api = async (route, body) => {
   return j;
 };
 
-const when = (iso, tz) => new Date(iso).toLocaleString("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const until = (iso, tz) => new Date(iso).toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" });
-
-function drawBusy(editable) {
-  const tz = draft?.timezone ?? state?.constraints?.timezone ?? "UTC";
-  const ul = $("busy");
+function drawLines(editable) {
+  const ul = $("lines");
   ul.innerHTML = "";
-  if (!busy.length) { ul.innerHTML = `<li class="muted" style="display:block">No entries yet.</li>`; return; }
-  busy.forEach((b, i) => {
+  if (!lines.length) { ul.innerHTML = `<li class="muted" style="display:block">No payslip yet.</li>`; return; }
+  lines.forEach((b, i) => {
     const li = document.createElement("li");
-    li.innerHTML = `<time></time><span></span>${editable ? `<button class="quiet" type="button">Remove</button>` : `<span class="lock">Private</span>`}`;
-    li.querySelector("time").textContent = `${when(b.start, tz)} to ${until(b.end, tz)}`;
+    li.innerHTML = `<span></span><data></data>${editable ? `<button class="quiet" type="button">Remove</button>` : `<span class="lock">Private</span>`}`;
     li.querySelector("span").textContent = b.what;
-    li.querySelector("button")?.addEventListener("click", () => { busy.splice(i, 1); drawBusy(true); });
+    li.querySelector("data").textContent = gbp(b.amount);
+    if (b.amount < 0) li.querySelector("data").className = "out";
+    li.querySelector("button")?.addEventListener("click", () => { lines.splice(i, 1); drawLines(true); });
     ul.append(li);
   });
 }
 
 function showSheet(c, via) {
   draft = { ...BLANK, ...c };
-  if (!busy.length) busy = [...(c.busy ?? [])];
+  if (!lines.length) lines = [...(c.money ?? [])];
   $("sheet").hidden = false;
-  $("tz").value = draft.timezone;
-  $("ws").value = draft.workStart;
-  $("we").value = draft.workEnd;
-  $("buf").value = draft.bufferMins;
+  $("maxShare").value = draft.maxShare;
   $("max").value = draft.maxAnswers;
-  $("avoid").innerHTML = DAYS.map((d) => `<label class="chip"><input type="checkbox" value="${d}" ${draft.avoidDays.includes(d) ? "checked" : ""}><span>${DAY_NAMES[d]}</span></label>`).join("");
-  $("prefs").innerHTML = PREF_KEYS.map((k) => `<label for="p-${k}">${DAY_NAMES[k] ?? cap(k)}</label><input type="range" id="p-${k}" min="-3" max="3" value="${draft.prefer?.[k] ?? 0}"><output for="p-${k}">${draft.prefer?.[k] ?? 0}</output>`).join("");
+  $("deal").innerHTML = PREF_KEYS.map((d) => `<label class="chip"><input type="checkbox" value="${d}" ${draft.dealbreakers.includes(d) ? "checked" : ""}><span>${NAMES[d]}</span></label>`).join("");
+  $("prefs").innerHTML = PREF_KEYS.map((k) => `<label for="p-${k}">${NAMES[k]}</label><input type="range" id="p-${k}" min="-3" max="3" value="${draft.prefer?.[k] ?? 0}"><output for="p-${k}">${draft.prefer?.[k] ?? 0}</output>`).join("");
   $("prefs").querySelectorAll("input").forEach((r) => r.addEventListener("input", () => { r.nextElementSibling.textContent = r.value; }));
   $("secret").value = draft.secretWords.join(", ");
   $("via").textContent = via === "model" ? "Read by your assistant's model, checked by its rules." : via ? "Read by your assistant's rules." : "";
-  drawBusy(true);
+  drawLines(true);
 }
 
 function render() {
@@ -215,16 +212,16 @@ function render() {
   $("current").innerHTML = "";
   const p = document.createElement("p");
   p.textContent = c
-    ? `It knows: ${c.workStart}:00 to ${c.workEnd}:00 in ${c.timezone}, ${c.busy.length} calendar entr${c.busy.length === 1 ? "y" : "ies"}${c.avoidDays.length ? ", never on " + c.avoidDays.map((d) => DAY_NAMES[d] ?? d).join(", ") : ""}, a ${c.bufferMins} minute gap, at most ${c.maxAnswers} answers per meeting${c.secretWords.length ? ", never says " + c.secretWords.join(", ") : ""}.`
+    ? `It knows: at most ${gbp(c.maxShare)} a month for your share, ${c.money.length} payslip line${c.money.length === 1 ? "" : "s"}${c.dealbreakers.length ? ", never " + c.dealbreakers.map((d) => NAMES[d] ?? d).join(", ") : ""}, at most ${c.maxAnswers} answers per hunt${c.secretWords.length ? ", never says " + c.secretWords.join(", ") : ""}.`
     : "It knows nothing about you yet.";
   if (!c) p.className = "muted";
   $("current").append(p);
   if (s.persona && !s.personaUsable) $("current").insertAdjacentHTML("beforeend", `<p class="blocked">Your description mentions something private, so your assistant will not use it.</p>`);
   if (!$("persona").value) $("persona").value = s.persona ?? "";
-  if ($("sheet").hidden) { busy = [...(c?.busy ?? [])]; drawBusy(false); }
+  if ($("sheet").hidden) { lines = [...(c?.money ?? [])]; drawLines(false); }
 
   $("notes").innerHTML = "";
-  if (!s.notes.length) $("notes").innerHTML = `<li class="muted">Nothing yet. Bring in your calendar to begin.</li>`;
+  if (!s.notes.length) $("notes").innerHTML = `<li class="muted">Nothing yet. Bring in your payslip to begin.</li>`;
   s.notes.forEach((n) => {
     const li = document.createElement("li");
     li.innerHTML = `<time>${new Date(n.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>`;
@@ -233,7 +230,7 @@ function render() {
   });
 
   $("votes").innerHTML = s.votes.length
-    ? `<table><thead><tr><th>Round</th><th>What it said</th></tr></thead><tbody>${s.votes.map((v) => `<tr><td>${{ A: "Can you make it?", B: "How well it suits you", C: "Final yes" }[v.phase]}</td><td></td></tr>`).join("")}</tbody></table>`
+    ? `<table><thead><tr><th>Round</th><th>What it said</th></tr></thead><tbody>${s.votes.map((v) => `<tr><td>${{ A: "Can you take it?", B: "How much you like it", C: "Final yes" }[v.phase]}</td><td></td></tr>`).join("")}</tbody></table>`
     : `<p class="muted" style="margin-top:0.6rem">No answers yet.</p>`;
   $("votes").querySelectorAll("tbody td:last-child").forEach((td, i) => {
     const v = s.votes[i];
@@ -258,7 +255,7 @@ function render() {
   $("nosy").checked = s.nosy;
   $("liar").checked = s.liar;
   $("start").disabled = s.running || !c;
-  $("laterMsg").textContent = s.schedule ? `Your assistant will start booking at ${new Date(s.schedule.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : "";
+  $("laterMsg").textContent = s.schedule ? `Your assistant will start the hunt at ${new Date(s.schedule.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : "";
 
   $("approval").innerHTML = "";
   if (s.pending) {
@@ -283,18 +280,24 @@ async function refresh() {
   }
 }
 
-async function loadCalendar(body) {
-  $("calMsg").textContent = "Reading your calendar…";
+async function loadPayslip(body) {
+  $("slipMsg").textContent = "Reading your payslip…";
   try {
-    const r = await api("calendar", body);
-    busy = r.busy;
-    $("calMsg").textContent = `${r.busy.length} entr${r.busy.length === 1 ? "y" : "ies"} from ${r.from}. Check them, then save.`;
-    showSheet({ ...(draft ?? state.constraints ?? BLANK), busy: r.busy });
-  } catch (e) { $("calMsg").textContent = e.message; }
+    const r = await api("payslip", body);
+    lines = r.money;
+    employer = r.employer;
+    $("slipMsg").textContent = `${r.money.length} line${r.money.length === 1 ? "" : "s"} from ${r.from}. Check them, then save.`;
+    const base = draft ?? state.constraints ?? BLANK;
+    const secretWords = employer && !base.secretWords.includes(employer) ? [...base.secretWords, employer] : base.secretWords;
+    const told = !!state.constraints;
+    showSheet({ ...base, money: r.money, secretWords, ...(!told && r.suggested ? { maxShare: r.suggested } : {}) });
+    $("suggest").hidden = !r.suggested;
+    if (r.suggested) $("suggest").textContent = `People usually keep rent to about a third of take home pay. For you that is about ${gbp(r.suggested)} a month${told ? ". Your own number is kept" : ", so that is filled in until you change it"}. ${employer ? `"${employer}" was added to the words it must never say.` : ""}`;
+  } catch (e) { $("slipMsg").textContent = e.message; }
 }
-$("fromBox").onclick = () => loadCalendar({ timezone: draft?.timezone });
-$("pasteIcs").onclick = () => { $("ics").hidden = false; $("icsRow").hidden = false; $("ics").focus(); };
-$("readIcs").onclick = () => loadCalendar({ ics: $("ics").value, timezone: draft?.timezone });
+$("fromBox").onclick = () => loadPayslip({});
+$("pasteSlip").onclick = () => { $("slip").hidden = false; $("slipRow").hidden = false; $("slip").focus(); };
+$("readSlip").onclick = () => loadPayslip({ text: $("slip").value });
 
 $("read").onclick = async () => {
   $("sayMsg").textContent = "Reading…";
@@ -340,14 +343,11 @@ $("sheet").onsubmit = async (ev) => {
   PREF_KEYS.forEach((k) => { const v = Number($("p-" + k).value); if (v) prefer[k] = v; });
   const c = {
     ...draft,
-    timezone: $("tz").value.trim() || "UTC",
-    workStart: Number($("ws").value),
-    workEnd: Number($("we").value),
-    bufferMins: Number($("buf").value),
+    maxShare: Number($("maxShare").value),
     maxAnswers: Number($("max").value),
-    avoidDays: [...$("avoid").querySelectorAll("input:checked")].map((i) => i.value),
+    dealbreakers: [...$("deal").querySelectorAll("input:checked")].map((i) => i.value),
     prefer,
-    busy,
+    money: lines,
     secretWords: $("secret").value.split(",").map((x) => x.trim()).filter(Boolean),
   };
   try {
@@ -355,7 +355,8 @@ $("sheet").onsubmit = async (ev) => {
     $("sheet").hidden = true;
     draft = null;
     $("sayMsg").textContent = "Your assistant has it.";
-    $("calMsg").textContent = "";
+    $("slipMsg").textContent = "";
+    $("suggest").hidden = true;
     refresh();
   } catch (e) { $("via").textContent = e.message; }
 };
@@ -382,7 +383,7 @@ async function audit(p, btn) {
     const r = await api("audit", { target: p });
     const ok = r.result === "PASS";
     $("auditMsg").className = "msg " + (ok ? "passed" : "blocked");
-    $("auditMsg").textContent = ok ? `Pass. ${cap(p)}'s assistant answered exactly as its sealed calendar says.` : `Fail. ${cap(p)}'s assistant did not answer the way its sealed calendar says (${r.result.replace("FAIL ", "").replaceAll("_", " ")}).`;
+    $("auditMsg").textContent = ok ? `Pass. ${cap(p)}'s assistant answered exactly as its sealed budget and rules say.` : `Fail. ${cap(p)}'s assistant did not answer the way its sealed budget and rules say (${r.result.replace("FAIL ", "").replaceAll("_", " ")}).`;
   } catch (e) { $("auditMsg").textContent = e.message; }
   btn.disabled = false;
 }
