@@ -532,12 +532,7 @@ export function createAgent(o: AgentOptions) {
       try {
         const events = store.events();
         st = publicState(events);
-        const recs = events
-          .filter((e) => e.kind === "chat" || e.kind === "decision" || e.kind === "vote")
-          .map((e, i) => {
-            const text = e.kind === "chat" ? `${e.msg.from}'s assistant said: ${e.msg.text}` : e.kind === "decision" ? `Decision: ${e.listing ? u.describe(e.listing) : "none"}. ${e.why}` : voteText(e, st.listings, k);
-            return { _id: `${session}-${i}`, text, session };
-          });
+        const recs = memoryRecords(events, session);
         await clients.pineconeUpsert("memory", recs);
         await publish({ kind: "record", what: "pinecone", detail: `${recs.length} public records saved to the shared memory, so anyone can ask later how the ${u.noun} was chosen.`, at: now() });
       } catch {}
@@ -617,6 +612,18 @@ export function createAgent(o: AgentOptions) {
     },
     isRunning: () => running,
   };
+}
+
+export function memoryRecords(events: Event[], session: string): { _id: string; text: string; session: string }[] {
+  const st = publicState(events);
+  const k = st.kind as Kind;
+  const u = useCase(k);
+  return events
+    .filter((e) => e.kind === "chat" || e.kind === "decision" || e.kind === "vote")
+    .map((e, i) => {
+      const text = e.kind === "chat" ? `${e.msg.from}'s assistant said: ${e.msg.text}` : e.kind === "decision" ? `Decision: ${e.listing ? u.describe(e.listing) : "none"}. ${e.why}` : voteText(e, st.listings, k);
+      return { _id: `${session}-${i}`, text, session };
+    });
 }
 
 export function voteText(e: Event, listings: Map<string, Listing>, k: Kind = "flat"): string {
