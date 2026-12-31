@@ -6,10 +6,10 @@ import type { PublicContext } from "../src/shared/types.ts";
 const ctx: PublicContext = {
   me: "ada",
   persona: "",
-  goal: "Partnership kickoff, 60 minutes",
+  goal: "A three bed flat in London",
   people: ["ada", "bola", "chidi"],
   transcript: [],
-  candidates: [{ id: "wed-06-1300", when: "Wed 6 Jan, 14:00" }],
+  candidates: [{ id: "walthamstow-maisonette", what: "Maisonette by the market, Walthamstow: £2,070 a month (£690 each), garden" }],
   results: [],
   chosen: null,
 };
@@ -23,8 +23,8 @@ test("a busy model still gives a neutral line", async () => {
   assert.deepEqual(r.suggest, []);
 });
 
-test("only slot ids on the table are kept as suggestions", async () => {
-  const r = await talk(ctx, "react", async () => '{"text":"Wednesday looks good to me.","suggest":["wed-06-1300","tue-05-1000"]}');
-  assert.equal(r.text, "Wednesday looks good to me.");
-  assert.deepEqual(r.suggest, ["wed-06-1300"]);
+test("only listing ids on the table are kept as suggestions", async () => {
+  const r = await talk(ctx, "react", async () => '{"text":"The Walthamstow garden looks lovely.","suggest":["walthamstow-maisonette","shoreditch-top"]}');
+  assert.equal(r.text, "The Walthamstow garden looks lovely.");
+  assert.deepEqual(r.suggest, ["walthamstow-maisonette"]);
 });

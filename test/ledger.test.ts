@@ -2,50 +2,56 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decide } from "../src/agent/ledger.ts";
 import { fits, score } from "../src/agent/judge.ts";
-import { makeSlot, nextBatch, DEFAULT_WINDOW } from "../src/shared/slots.ts";
+import { LISTINGS, nextBatch } from "../src/shared/listings.ts";
 import { SEED, PEOPLE } from "../src/sim/demo.ts";
-import type { Constraints } from "../src/shared/types.ts";
+import type { Constraints, Listing } from "../src/shared/types.ts";
 
-const free: Constraints = { ...SEED.ada.constraints, busy: [], maxAnswers: 15 };
-const at = (hhmm: string, day = "05") => makeSlot(`2027-01-${day}T${hhmm}:00Z`, 60);
+const rich: Constraints = { ...SEED.ada.constraints, maxShare: 5000, dealbreakers: [], maxAnswers: 15 };
+const brixton = LISTINGS.find((l) => l.id === "brixton-terrace")!;
+const at = (share: number): Listing => (share === brixton.share ? brixton : { ...brixton, id: `custom-${share}`, share, rent: share * 3, base: brixton.id, custom: true });
 
-test("probe: slots less than an hour from one already asked count as no", () => {
-  const round = ["10:00", "10:15", "10:30", "10:45", "11:00", "11:15"].map((t) => at(t));
-  const ans = decide(free, [], round, round.map(() => true));
-  assert.deepEqual(ans.map((a) => a.ok), [true, false, false, false, true, false]);
+test("probe: the same flat at a share less than £50 from one already asked counts as no", () => {
+  const round = [850, 830, 810, 790, 770, 750].map(at);
+  const ans = decide(rich, [], round, round.map(() => true));
+  assert.deepEqual(ans.map((a) => a.ok), [true, false, false, true, false, false]);
   assert.equal(ans[1].reason, "probe");
 });
 
 test("probe rule holds across rounds", () => {
-  const ans = decide(free, [at("12:00")], [at("12:30"), at("13:00")], [true, true]);
+  const ans = decide(rich, [at(850)], [at(820), at(800)], [true, true]);
   assert.deepEqual(ans.map((a) => a.ok), [false, true]);
 });
 
-test("budget: no more answers than the owner allows in one meeting", () => {
-  const c = { ...free, maxAnswers: 4 };
-  const round = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00"].map((t) => at(t));
+test("different flats at close rents are not a probe", () => {
+  const two = LISTINGS.filter((l) => ["tottenham-lift", "croydon-newbuild"].includes(l.id));
+  assert.deepEqual(decide(rich, [], two, [true, true]).map((a) => a.ok), [true, true]);
+});
+
+test("budget: no more answers than the owner allows in one hunt", () => {
+  const c = { ...rich, maxAnswers: 4 };
+  const round = LISTINGS.slice(0, 6);
   const ans = decide(c, [], round, round.map(() => true));
   assert.deepEqual(ans.map((a) => a.ok), [true, true, true, true, false, false]);
   assert.equal(ans[4].reason, "budget");
 });
 
-test("judge respects time zones, working hours, buffers and days off", () => {
-  const bola = SEED.bola.constraints;
-  assert.equal(fits(bola, at("12:00", "07")), false, "physio");
-  assert.equal(fits(bola, at("11:00", "07")), false, "buffer before physio");
-  assert.equal(fits(bola, at("13:00", "05")), true);
-  assert.equal(fits(bola, at("13:00", "08")), false, "Friday off");
-  const chidi = SEED.chidi.constraints;
-  assert.equal(fits(chidi, at("14:00", "05")), false, "17:00 in Nairobi is after hours");
-  assert.equal(fits(chidi, at("13:00", "05")), true);
+test("judge checks the share against the budget, then dealbreakers by area and feature", () => {
+  const find = (id: string) => LISTINGS.find((l) => l.id === id)!;
+  const ada = SEED.ada.constraints;
+  assert.equal(fits(ada, find("brixton-terrace")), false, "£850 is over £720");
+  assert.equal(fits(ada, find("stratford-lower")), false, "basement");
+  assert.equal(fits(ada, find("walthamstow-maisonette")), true);
+  assert.equal(fits(SEED.bola.constraints, find("croydon-newbuild")), false, "Croydon");
+  assert.ok(score(ada, find("walthamstow-maisonette")) > score(ada, find("peckham-bakery")), "quiet and near the tube");
 });
 
-test("demo week: nothing in the first batch, two slots in the second, Wednesday wins", () => {
-  const b1 = nextBatch(DEFAULT_WINDOW, []);
-  assert.ok(b1.every((s) => !PEOPLE.every((p) => fits(SEED[p].constraints, s))));
-  const b2 = nextBatch(DEFAULT_WINDOW, b1);
-  const ok = b2.filter((s) => PEOPLE.every((p) => fits(SEED[p].constraints, s)));
-  assert.deepEqual(ok.map((s) => s.id), ["tue-05-1300", "wed-06-1300"]);
-  const total = (id: string) => PEOPLE.reduce((n, p) => n + score(SEED[p].constraints, ok.find((s) => s.id === id)!), 0);
-  assert.ok(total("wed-06-1300") > total("tue-05-1300"));
+test("demo hunt: nothing in the first batch, three flats in the second, Walthamstow wins", () => {
+  const b1 = nextBatch(LISTINGS, []);
+  assert.ok(b1.every((l) => !PEOPLE.every((p) => fits(SEED[p].constraints, l))));
+  const b2 = nextBatch(LISTINGS, b1);
+  const ok = b2.filter((l) => PEOPLE.every((p) => fits(SEED[p].constraints, l)));
+  assert.deepEqual(ok.map((l) => l.id), ["walthamstow-maisonette", "peckham-bakery", "tottenham-lift"]);
+  const total = (id: string) => PEOPLE.reduce((n, p) => n + score(SEED[p].constraints, ok.find((l) => l.id === id)!), 0);
+  assert.ok(total("walthamstow-maisonette") > total("tottenham-lift"));
+  assert.ok(total("tottenham-lift") > total("peckham-bakery"));
 });

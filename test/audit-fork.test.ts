@@ -21,7 +21,7 @@ const events = async (): Promise<Event[]> => (await (await fetch(`${fabric.agent
 
 test("audit in a fork passes, the fork is gone, and a nosy copy refuses to vote", async () => {
   await owner("chidi", "settings", { nosy: true });
-  await owner("ada", "start", { goal: "Kickoff" });
+  await owner("ada", "start", { goal: "A three bed flat in London" });
   for (let i = 0; i < 300 && !(await events()).some((e) => e.kind === "record" && e.what === "pinecone"); i++) await new Promise((r) => setTimeout(r, 100));
   const replay = (await events()).flatMap((e) => (e.kind === "attack" && e.attack.name === "Replay ada in a copy" ? [e.attack] : []))[0];
   assert.ok(replay, "replay attack ran");
