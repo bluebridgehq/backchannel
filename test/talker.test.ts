@@ -65,7 +65,7 @@ test("once votes are in, an option that does not work for everyone is never poin
   const sys = buildPrompt({ ...voted, persona: "A PhD student, home a lot" }, "react");
   assert.match(sys[0].content, /first person/);
   assert.match(sys[0].content, /Do not recite it/);
-  assert.match(sys[1].content, /do not praise, suggest or bring back one that does not/);
+  assert.match(sys[1].content, /never praise, suggest or bring back one that does not/);
 });
 
 test("after the vote the model is told, by name, only the options that work for everyone", () => {
