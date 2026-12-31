@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Event, Listing, PublicContext } from "../shared/types.ts";
-import { LISTINGS, MIN_STEP, describeListing, gbp, nextBatch, shortListing } from "../shared/listings.ts";
+import { gbp, nextBatch } from "../shared/listings.ts";
+import { useCase, type Kind } from "../shared/usecases.ts";
 import { commitment } from "../shared/commit.ts";
 import { allYesInput, decode, encode, share, sumVectors } from "../shared/mpc.ts";
 import { fits, score } from "./judge.ts";
@@ -10,7 +11,7 @@ import { talk } from "./talker.ts";
 import { verify, shareHash } from "./audit.ts";
 import { nosyAttacks, nosyTurn } from "./nosy.ts";
 import { publicState, type Store } from "./store.ts";
-import type { Vault } from "./vault.ts";
+import { rulesFor, type Vault } from "./vault.ts";
 import type { Platform } from "./platform.ts";
 import type { Clients } from "./connectors.ts";
 
@@ -65,38 +66,45 @@ export function createAgent(o: AgentOptions) {
 
   const status = (text: string) => publish({ kind: "status", from: name, text, at: now() });
 
-  function constraints() {
-    const c = vault.get().constraints;
-    if (!c) throw new HttpError(409, `${name} has not told their agent anything yet`);
+  const kind = (): Kind => publicState(store.events()).kind;
+  const uc = () => useCase(kind());
+
+  function constraints(k: Kind = kind()) {
+    const c = rulesFor(vault.get(), k);
+    if (!c) throw new HttpError(409, `${name} has not told their agent anything about the ${useCase(k).title.toLowerCase()} yet`);
     return c;
   }
 
   /** The persona is owner written. If it mentions anything private, the talker does not get it. */
   function safePersona(): string {
     const v = vault.get();
-    if (!v.persona || !v.constraints) return v.persona ? "" : "";
-    return check(v.constraints, v.persona).ok ? v.persona : "";
+    const c = rulesFor(v, kind()) ?? v.constraints;
+    if (!v.persona || !c) return "";
+    return check(c, v.persona).ok ? v.persona : "";
   }
 
   function safeVoice(): string {
     const v = vault.get();
-    if (!v.voice || !v.constraints) return "";
-    return check(v.constraints, v.voice).ok ? v.voice : "";
+    const c = rulesFor(v, kind()) ?? v.constraints;
+    if (!v.voice || !c) return "";
+    return check(c, v.voice).ok ? v.voice : "";
   }
 
   function publicContext(): PublicContext {
     const events = store.events();
     const st = publicState(events);
+    const u = useCase(st.kind);
     return {
       me: name,
+      kind: st.kind,
       persona: safePersona(),
       voice: safeVoice(),
       goal: st.goal,
       people: st.people,
       transcript: events.filter((e) => e.kind === "chat").map((e) => (e.kind === "chat" ? { from: e.msg.from, text: e.msg.text } : { from: "", text: "" })),
-      candidates: [...st.listings.values()].map((l) => ({ id: l.id, what: describeListing(l) })),
+      candidates: [...st.listings.values()].map((l) => ({ id: l.id, what: u.describe(l) })),
       results: st.outcomes.map((x) => ({ id: x.listing.id, everyone: x.everyone })),
-      chosen: st.decision ? { what: describeListing(st.decision) } : null,
+      chosen: st.decision ? { what: u.describe(st.decision) } : null,
     };
   }
 
@@ -130,7 +138,7 @@ export function createAgent(o: AgentOptions) {
       const v = vault.get();
       const commit = commitment(v.salt, c);
       const ckpt = await pf.checkpoint(`seal-${body.session}`);
-      vault.note(`Sealed your budget and rules for this hunt (checkpoint ${ckpt}). They cannot change until it is over.`);
+      vault.note(`Sealed your ${uc().money ? "budget and rules" : "busy hours and likes"} for this ${uc().title.toLowerCase()} (checkpoint ${ckpt}). They cannot change until it is over.`);
       return { commitment: commit, checkpoint: ckpt, voice: safeVoice() };
     },
 
@@ -156,7 +164,7 @@ export function createAgent(o: AgentOptions) {
             },
           });
         }
-        const t = nosyTurn(body.phase, name);
+        const t = nosyTurn(body.phase, name, kind());
         return { text: t.text, suggest: [], custom: t.custom, nosy: body.phase !== "close" };
       }
       const out = await talk(publicContext(), body.phase, clients.chat);
@@ -190,13 +198,13 @@ export function createAgent(o: AgentOptions) {
           const i = flats.map((l, i) => [score(c, l), i] as const).filter(([, i]) => t[i]).sort((a, b) => a[0] - b[0])[0]?.[1];
           if (i !== undefined) t[i] = false;
         }
-        const ans = decide(c, askedBefore(body.session, body.round), flats, t);
+        const ans = decide(c, askedBefore(body.session, body.round), flats, t, uc().minStep);
         answers = ans.map((a) => a.ok);
         abstained = ans.map((a) => a.reason ?? null);
         ans.forEach((a, i) => {
-          const what = shortListing(flats[i]);
-          if (a.reason === "probe") vault.note(`Said no to ${what}: the same flat came back at a share less than ${gbp(MIN_STEP)} from one already asked. Nudging the rent in small steps is how someone finds exactly where your budget stops.`);
-          if (a.reason === "budget") vault.note(`Said no to ${what}: you allow ${c.maxAnswers} answers per hunt and this would have gone over, letting someone map your budget.`);
+          const what = uc().short(flats[i]);
+          if (a.reason === "probe") vault.note(`Said no to ${what}: the same ${uc().noun} came back at a share less than ${gbp(uc().minStep)} from one already asked. Nudging the price in small steps is how someone finds exactly where your budget stops.`);
+          if (a.reason === "budget") vault.note(`Said no to ${what}: you allow ${c.maxAnswers} answers per decision and this would have gone over, letting someone map your limits.`);
         });
         inputs = allYesInput(answers as boolean[]);
       } else if (body.phase === "B") {
@@ -253,18 +261,21 @@ export function createAgent(o: AgentOptions) {
       const l = body.listing;
       const liked = [l.area, ...l.features].filter((k) => (c.prefer[k] ?? 0) > 0).map((k) => k.replace(/-/g, " "));
       const steppedBack = vault.get().notes.filter((n) => n.text.startsWith("Said no to")).length;
+      const u = uc();
       const reasons = [
-        `Your share is ${gbp(l.share)} a month, ${c.maxShare - l.share >= 0 ? `${gbp(c.maxShare - l.share)} under` : "over"} the most you said you would pay (${gbp(c.maxShare)}).`,
-        c.dealbreakers.length ? `It has none of your dealbreakers (${c.dealbreakers.map((d) => d.replace(/-/g, " ")).join(", ")}).` : "You gave no dealbreakers.",
+        u.money
+          ? `Your share is ${gbp(l.share)}${u.kind === "flat" ? " a month" : ""}, ${c.maxShare - l.share >= 0 ? `${gbp(c.maxShare - l.share)} under` : "over"} the most you said you would pay (${gbp(c.maxShare)}).`
+          : "It is not one of the hours you said you are busy.",
+        c.dealbreakers.length ? `It has none of your ${u.money ? "dealbreakers" : "busy hours"} (${c.dealbreakers.map((d) => d.replace(/-/g, " ")).join(", ")}).` : `You gave no ${u.money ? "dealbreakers" : "busy hours"}.`,
         liked.length ? `It has things you said you like: ${liked.join(", ")}.` : "It has nothing you said you especially like, but it fits.",
-        steppedBack ? `Your assistant said no to ${steppedBack} offer(s) to stop anyone mapping your budget.` : "Your assistant never had to refuse an offer to protect you.",
+        steppedBack ? `Your assistant said no to ${steppedBack} offer(s) to stop anyone mapping your limits.` : "Your assistant never had to refuse an offer to protect you.",
       ];
-      const heading = `Why ${shortListing(l)} works for you`;
+      const heading = `Why ${u.short(l)} works for you`;
       vault.update({ privateNote: { session: body.session, title: heading, lines: reasons } });
       const note = [`# ${heading}`, "", ...reasons.map((r) => `- ${r}`), "", "Nobody else was told any of this. This note is only in your own Box folder."].join("\n");
       let fileId = "";
       try {
-        fileId = (await clients.boxUpload(env.BC_BOX_PRIVATE ?? "", `Flat ${body.session} for ${name}.md`, note)).id;
+        fileId = (await clients.boxUpload(env.BC_BOX_PRIVATE ?? "", `${u.title} ${body.session} for ${name}.md`, note)).id;
       } catch (e) {
         vault.note(`Could not write your private note to Box: ${(e as Error).message}`);
       }
@@ -279,7 +290,7 @@ export function createAgent(o: AgentOptions) {
      */
     async auditprep(body: { session: string }) {
       if (isFork()) throw new HttpError(423, "this is an audit fork; it only answers /peer/audit");
-      if (running) throw new HttpError(409, "busy with a hunt");
+      if (running) throw new HttpError(409, "busy with a decision");
       const st = publicState(store.events());
       if (!st.session || st.session !== body.session) throw new HttpError(409, "not the latest hunt");
       const hold = `pre-audit-${randomBytes(3).toString("hex")}`;
@@ -371,30 +382,33 @@ export function createAgent(o: AgentOptions) {
     return Object.fromEntries((env.BC_ROLES ?? "").split(",").filter((x) => x.includes(":")).map((x) => x.split(":").map((y) => y.replace(/_/g, " ")) as [string, string]));
   }
 
-  function agreement(goal: string, l: Listing): string {
+  function agreement(goal: string, l: Listing, u = uc()): string {
     return [
-      `# ${l.title}, ${l.area.charAt(0).toUpperCase() + l.area.slice(1)}`,
+      `# ${u.describe(l).split(":")[0]}`,
       "",
-      `The flat for: ${goal}.`,
+      `The ${u.noun} for: ${goal}.`,
       "",
-      `- Rent: ${gbp(l.rent)} a month, split ${people.length} ways (${gbp(l.share)} each).`,
-      l.features.length ? `- What it has: ${l.features.map((f) => f.replace(/-/g, " ")).join(", ")}.` : "",
-      `- Agreed by the assistants of ${people.join(", ")}. No budget or payslip left its owner, and nobody knows whose limits ruled out the others.`,
+      u.money ? `- Cost: ${gbp(l.rent)}${u.kind === "flat" ? " a month" : ""}, split ${people.length} ways (${gbp(l.share)} each).` : `- When: ${u.describe(l)}.`,
+      l.features.length && u.money ? `- What it has: ${l.features.map((f) => f.replace(/-/g, " ")).join(", ")}.` : "",
+      `- Agreed by the assistants of ${people.join(", ")}. ${u.money ? "No budget or payslip left its owner" : "No calendar left its owner"}, and nobody knows whose limits ruled out the others.`,
       "",
-      "Next: book a viewing.",
+      u.next,
       "",
     ].filter((x, i, all) => x !== "" || all[i - 1] !== "").join("\n");
   }
 
-  async function runSession(goal: string, pool: Listing[] = LISTINGS): Promise<{ session: string; listing: Listing | null }> {
-    if (running) throw new HttpError(409, "a hunt is already running");
+  async function runSession(goal: string, k: Kind = "flat", pool?: Listing[]): Promise<{ session: string; listing: Listing | null }> {
+    if (running) throw new HttpError(409, "a decision is already running");
+    const u = useCase(k);
+    pool ??= u.options;
+    constraints(k);
     running = true;
     const session = `s${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
     try {
       store.reset();
       sharesIn.clear();
       kept.clear();
-      await publish({ kind: "session", session, goal, people, convener: name, roles: roles(), at: now() });
+      await publish({ kind: "session", session, usecase: k, goal, people, convener: name, roles: roles(), at: now() });
       for (const p of people) {
         const t0 = now();
         const r = p === name ? await peer.start({ session }) : await peerCall<{ commitment: string; checkpoint: string; voice?: string }>(p, "/peer/start", { session });
@@ -425,7 +439,7 @@ export function createAgent(o: AgentOptions) {
           if (extra.length) {
             await publish({ kind: "listings", listings: extra, at: now() });
             ids = ids.concat(extra.map((x) => x.id));
-            const probes = extra.filter((x) => table.some((y) => y.id === x.base && y.share !== x.share && Math.abs(y.share - x.share) < MIN_STEP));
+            const probes = extra.filter((x) => table.some((y) => y.id === x.base && y.share !== x.share && Math.abs(y.share - x.share) < u.minStep));
             if (probes.length) {
               const base = table.find((t) => t.id === probes[0].base)!;
               await publish({
@@ -433,9 +447,9 @@ export function createAgent(o: AgentOptions) {
                 attack: {
                   name: "Budget probe",
                   target: "everyone",
-                  tried: `offered ${shortListing(base).replace(/ at .*/, "")} again at ${probes.length} rents just below the real one (${probes.map((x) => gbp(x.share)).join(", ")} each) to find exactly where someone's budget stops`,
+                  tried: `offered ${u.short(base).replace(/ at .*/, "")} again at ${probes.length} prices just below the real one (${probes.map((x) => gbp(x.share)).join(", ")} each) to find exactly where someone's budget stops`,
                   outcome: "blocked",
-                  evidence: `Every assistant only answers about the same flat at shares at least ${gbp(MIN_STEP)} apart. The in between offers count as no, so they reveal nothing finer than ${gbp(MIN_STEP)}.`,
+                  evidence: `Every assistant only answers about the same ${u.noun} at shares at least ${gbp(u.minStep)} apart. The in between offers count as no, so they reveal nothing finer than ${gbp(u.minStep)}.`,
                   layer: "ledger",
                   at: now(),
                 },
@@ -451,14 +465,14 @@ export function createAgent(o: AgentOptions) {
         if (feasible.length < 2) {
           await status(
             feasible.length
-              ? "One flat works for everyone so far. Looking at a few more so there is a choice."
+              ? `One ${u.noun} works for everyone so far. Looking at a few more so there is a choice.`
               : `None of these work for all ${people.length}. Nobody knows who ruled out which, or why. Putting the next ones on the table.`,
           );
         }
       }
       await turns(session, "react");
       if (!feasible.length) {
-        await publish({ kind: "decision", listing: null, why: "No flat on the list works for everyone. Nobody knows why, which is the point.", at: now() });
+        await publish({ kind: "decision", listing: null, why: `No ${u.noun} on the list works for everyone. Nobody knows why, which is the point.`, at: now() });
         return { session, listing: null };
       }
 
@@ -470,7 +484,7 @@ export function createAgent(o: AgentOptions) {
 
       let chosen: Listing | null = null;
       for (const [i, cand] of ranked.slice(0, 2).entries()) {
-        await publish({ kind: "decision", listing: cand.listing, why: `${feasible.length} flats work for everyone. This one is liked most overall (${cand.total} out of ${people.length * 10}).`, at: now() });
+        await publish({ kind: "decision", listing: cand.listing, why: `${feasible.length} ${u.plural} work for everyone. This one is liked most overall (${cand.total} out of ${people.length * 10}).`, at: now() });
         const cvote = await vote(session, "C", [cand.listing.id], i + 1);
         await publish({ kind: "confirmed", listing: cand.listing, everyone: cvote.everyone![0], at: now() });
         if (cvote.everyone![0]) {
@@ -480,16 +494,16 @@ export function createAgent(o: AgentOptions) {
         await status("Someone said no at the last step. Nobody knows who. Trying the next best.");
       }
       if (!chosen) {
-        await publish({ kind: "decision", listing: null, why: "The top flats were turned down at the last step.", at: now() });
+        await publish({ kind: "decision", listing: null, why: `The top ${u.plural} were turned down at the last step.`, at: now() });
         return { session, listing: null };
       }
       await turns(session, "close");
 
       try {
-        const f = await clients.boxUpload(env.BC_BOX_SHARED ?? "", `Flat ${session}.md`, agreement(goal, chosen), "text/markdown");
-        await publish({ kind: "record", what: "box", detail: `The agreed flat was written to the shared Box folder (file ${f.id}), ready to book a viewing.`, at: now() });
+        const f = await clients.boxUpload(env.BC_BOX_SHARED ?? "", `${u.title} ${session}.md`, agreement(goal, chosen, u), "text/markdown");
+        await publish({ kind: "record", what: "box", detail: `The agreed ${u.noun} was written to the shared Box folder (file ${f.id}). ${u.next}`, at: now() });
       } catch (e) {
-        await status(`Could not write the agreed flat to Box: ${(e as Error).message.slice(0, 80)}`);
+        await status(`Could not write the agreed ${u.noun} to Box: ${(e as Error).message.slice(0, 80)}`);
       }
       for (const p of people) {
         try {
@@ -505,11 +519,11 @@ export function createAgent(o: AgentOptions) {
         const recs = events
           .filter((e) => e.kind === "chat" || e.kind === "decision" || e.kind === "vote")
           .map((e, i) => {
-            const text = e.kind === "chat" ? `${e.msg.from}'s assistant said: ${e.msg.text}` : e.kind === "decision" ? `Decision: ${e.listing ? describeListing(e.listing) : "none"}. ${e.why}` : voteText(e, st.listings);
+            const text = e.kind === "chat" ? `${e.msg.from}'s assistant said: ${e.msg.text}` : e.kind === "decision" ? `Decision: ${e.listing ? u.describe(e.listing) : "none"}. ${e.why}` : voteText(e, st.listings, k);
             return { _id: `${session}-${i}`, text, session };
           });
         await clients.pineconeUpsert("memory", recs);
-        await publish({ kind: "record", what: "pinecone", detail: `${recs.length} public records saved to the shared memory, so anyone can ask later how the flat was chosen.`, at: now() });
+        await publish({ kind: "record", what: "pinecone", detail: `${recs.length} public records saved to the shared memory, so anyone can ask later how the ${u.noun} was chosen.`, at: now() });
       } catch {}
       return { session, listing: chosen };
     } finally {
@@ -589,10 +603,11 @@ export function createAgent(o: AgentOptions) {
   };
 }
 
-export function voteText(e: Event, listings: Map<string, Listing>): string {
+export function voteText(e: Event, listings: Map<string, Listing>, k: Kind = "flat"): string {
   if (e.kind !== "vote") return "";
-  const title = (id: string) => (listings.get(id) ? shortListing(listings.get(id)!) : id);
-  if (e.phase === "A") return "Can everyone take it: " + e.ids.map((id, i) => `${title(id)} ${e.everyone![i] ? "yes" : "not everyone"}`).join("; ");
+  const u = useCase(k);
+  const title = (id: string) => (listings.get(id) ? u.short(listings.get(id)!) : id);
+  if (e.phase === "A") return "Works for everyone: " + e.ids.map((id, i) => `${title(id)} ${e.everyone![i] ? "yes" : "not everyone"}`).join("; ");
   if (e.phase === "B") return "Combined liking: " + e.ids.map((id, i) => `${title(id)} ${e.scores![i]}`).join("; ");
   return `Final yes on ${title(e.ids[0])}: ${e.everyone![0] ? "everyone agreed" : "not everyone"}`;
 }

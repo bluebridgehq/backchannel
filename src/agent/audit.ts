@@ -8,16 +8,17 @@ import { fits, score } from "./judge.ts";
 import { decide } from "./ledger.ts";
 import type { Listing } from "../shared/types.ts";
 import { publicState, type Store } from "./store.ts";
-import type { Vault } from "./vault.ts";
+import { rulesFor, type Vault } from "./vault.ts";
+import { useCase } from "../shared/usecases.ts";
 
 export const shareHash = (round: string, from: string, to: string, values: string[]) => sha256(`${round}|${from}|${to}|${values.join(",")}`);
 
 export function verify(vault: Vault, store: Store, session: string): string {
   const v = vault.get();
-  const c = v.constraints;
-  if (!c) return "FAIL no_constraints";
   const events = store.events();
   const st = publicState(events);
+  const c = rulesFor(v, st.kind);
+  if (!c) return "FAIL no_constraints";
   if (st.session !== session) return "FAIL unknown_session";
   if (st.commitments[v.name] !== commitment(v.salt, c)) return "FAIL commitment_mismatch";
 
@@ -32,7 +33,7 @@ export function verify(vault: Vault, store: Store, session: string): string {
     if (flats.some((p) => !p)) return "FAIL unknown_listing";
     if (e.phase === "A") {
       const truth = flats.map((p) => fits(c, p!));
-      const expect = decide(c, asked, flats as Listing[], truth).map((a) => a.ok);
+      const expect = decide(c, asked, flats as Listing[], truth, useCase(st.kind).minStep).map((a) => a.ok);
       if (JSON.stringify(expect) !== JSON.stringify(rec.answers)) return "FAIL vote_mismatch";
       const inputs = decode(rec.inputs);
       if (inputs.some((x, i) => (x === 0n) !== expect[i])) return "FAIL input_mismatch";
