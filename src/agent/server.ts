@@ -1,14 +1,15 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, extname } from "node:path";
-import { openVault } from "./vault.ts";
+import { openVault, rulesFor } from "./vault.ts";
 import { openStore, publicState } from "./store.ts";
 import { platformFromEnv } from "./platform.ts";
 import { makeClients } from "./connectors.ts";
 import { createAgent, HttpError, voteText } from "./protocol.ts";
 import { DEFAULTS, RENT_SHARE_OF_PAY, parseConstraints, parsePayslip } from "./parser.ts";
 import { check } from "./guard.ts";
-import { describeListing, gbp, shortListing } from "../shared/listings.ts";
+import { gbp } from "../shared/listings.ts";
+import { KINDS, USE_CASES, isKind, useCase, type Kind } from "../shared/usecases.ts";
 import type { Constraints, Event } from "../shared/types.ts";
 
 const env = process.env;
@@ -23,15 +24,16 @@ const agent = createAgent({ name, people, pf, vault, store, clients, env });
 const web = resolve(import.meta.dirname, "../web");
 const BOOT = `${process.pid}-${Date.now().toString(36)}`;
 
-const DEFAULT_GOAL = env.BC_GOAL ?? "A three bed flat in London for the three of us, moving in on 1 February";
+const goalFor = (k: Kind) => (k === "flat" && env.BC_GOAL) || useCase(k).goal;
+const kindOf = (x: unknown): Kind => (isKind(x) ? x : "flat");
 
 /** Starts a scheduled hunt once it is due. A Sprites automation wakes the Sprite and calls this. */
 function tick(): boolean {
   const s = vault.get().schedule;
-  if (!s || Date.now() < s.at || agent.isRunning() || !vault.get().constraints) return false;
+  if (!s || Date.now() < s.at || agent.isRunning() || !rulesFor(vault.get(), s.kind)) return false;
   vault.update({ schedule: undefined });
-  vault.note("It was time, so your assistant started the flat hunt by itself.");
-  agent.runSession(s.goal).catch((e) => agent.publish({ kind: "status", from: name, text: `The hunt stopped: ${(e as Error).message}`, at: Date.now() }));
+  vault.note(`It was time, so your assistant started the ${useCase(s.kind).title.toLowerCase()} by itself.`);
+  agent.runSession(s.goal, kindOf(s.kind)).catch((e) => agent.publish({ kind: "status", from: name, text: `It stopped: ${(e as Error).message}`, at: Date.now() }));
   return true;
 }
 if (!agent.isFork()) setInterval(tick, Number(env.BC_TICK_MS ?? 15000)).unref();
@@ -92,6 +94,7 @@ function windowState() {
     platform: pf.kind,
     sprite: pf.spriteName(),
     session: st.session,
+    kind: st.kind,
     goal: st.goal,
     running: agent.isRunning(),
     events,
@@ -132,7 +135,8 @@ const httpServer = createServer(async (req, res) => {
       if (!existsSync(f)) {
         const st = publicState(store.events());
         if (!st.decision) return send(res, 404, { error: "nothing decided yet" });
-        const spoken = await clients.speak(`The assistants agreed on a flat. ${describeListing(st.decision).replace(/£/g, " pounds ")}. No budget or payslip left its owner, and nobody knows whose limits ruled out the others.`);
+        const u = useCase(st.kind);
+        const spoken = await clients.speak(`The assistants agreed on a ${u.noun}. ${u.describe(st.decision).replace(/£/g, " pounds ")}. ${u.money ? "No budget or payslip" : "No calendar"} left its owner, and nobody knows whose limits ruled out the others.`);
         writeFileSync(f, spoken.bytes);
         writeFileSync(f + ".type", spoken.mime);
       }
@@ -147,10 +151,12 @@ const httpServer = createServer(async (req, res) => {
         hits = await clients.pineconeSearch("memory", q, 6);
       } catch {}
       const events = store.events();
-      const facts = hits.length ? hits.map((h) => String(h.fields.text)) : events.filter((e) => e.kind === "vote").map((e) => voteText(e, publicState(events).listings));
+      const st = publicState(events);
+      const u = useCase(st.kind);
+      const facts = hits.length ? hits.map((h) => String(h.fields.text)) : events.filter((e) => e.kind === "vote").map((e) => voteText(e, st.listings, st.kind));
       const answer = await clients.chat(
         [
-          { role: "system", content: "Answer a question about how a group of flatmates' assistants chose a flat, using only the public records given. Say plainly when the records cannot tell, and never guess anyone's budget, pay or reasons. Two sentences at most." },
+          { role: "system", content: `Answer a question about how a group's personal assistants chose a ${u.noun}, using only the public records given. Say plainly when the records cannot tell, and never guess anyone's budget, pay, plans or reasons. Two sentences at most.` },
           { role: "user", content: `Records:\n${facts.join("\n")}\n\nQuestion: ${q}` },
         ],
         { temperature: 0.2 },
@@ -165,10 +171,11 @@ const httpServer = createServer(async (req, res) => {
       const route = p.slice(11);
       const v = vault.get();
       if (route === "state") {
-        const known = publicState(store.events()).listings;
+        const pst = publicState(store.events());
+        const known = pst.listings;
         const titleOf = (id: string) => {
           const l = known.get(id);
-          return l ? `${shortListing(l)}${l.custom ? " (offered by " + l.by + ")" : ""}` : id;
+          return l ? `${useCase(pst.kind).short(l)}${l.custom ? " (offered by " + l.by + ")" : ""}` : id;
         };
         let checkpoints: string[] = [];
         if (pf.kind === "local") {
@@ -180,6 +187,9 @@ const httpServer = createServer(async (req, res) => {
           name,
           people,
           constraints: v.constraints,
+          rules: Object.fromEntries(KINDS.map((k) => [k, rulesFor(v, k)])),
+          kinds: KINDS.map((k) => ({ kind: k, title: USE_CASES[k].title, noun: USE_CASES[k].noun, plural: USE_CASES[k].plural, money: USE_CASES[k].money, goal: goalFor(k), why: USE_CASES[k].why, ruleOut: USE_CASES[k].ruleOut })),
+          kind: pst.kind,
           persona: v.persona,
           voice: v.voice ?? "",
           personaUsable: !v.persona || !v.constraints || check(v.constraints, v.persona).ok,
@@ -197,8 +207,9 @@ const httpServer = createServer(async (req, res) => {
         });
       }
       if (route === "say" && req.method === "POST") {
-        const b = await body<{ text: string }>(req);
-        const r = await parseConstraints(b.text ?? "", clients.chat, v.constraints ?? DEFAULTS);
+        const b = await body<{ text: string; kind?: Kind }>(req);
+        const k = kindOf(b.kind);
+        const r = await parseConstraints(b.text ?? "", clients.chat, rulesFor(v, k) ?? v.constraints ?? DEFAULTS, k);
         return send(res, 200, r);
       }
       if (route === "payslip" && req.method === "POST") {
@@ -220,16 +231,21 @@ const httpServer = createServer(async (req, res) => {
       if (route === "voice" && req.method === "POST") {
         const audio = await body<Buffer>(req);
         const text = await clients.listen(audio, String(req.headers["content-type"] ?? "audio/webm"), url.searchParams.get("hint") ?? undefined);
-        const r = await parseConstraints(text, clients.chat, v.constraints ?? DEFAULTS);
+        const k = kindOf(url.searchParams.get("kind"));
+        const r = await parseConstraints(text, clients.chat, rulesFor(v, k) ?? v.constraints ?? DEFAULTS, k);
         return send(res, 200, { transcript: text, ...r });
       }
       if (route === "confirm" && req.method === "POST") {
-        const b = await body<{ constraints: Constraints; persona?: string; voice?: string }>(req);
-        if (publicState(store.events()).session && agent.isRunning()) return send(res, 409, { error: "sealed until this hunt is over" });
+        const b = await body<{ constraints: Constraints; persona?: string; voice?: string; kind?: Kind }>(req);
+        if (publicState(store.events()).session && agent.isRunning()) return send(res, 409, { error: "sealed until this decision is over" });
         if (pf.kind === "local" && v.constraints) await pf.checkpoint(`before-edit-${Date.now().toString(36)}`).catch(() => undefined);
-        vault.update({ constraints: b.constraints, persona: b.persona ?? v.persona, voice: b.voice ?? v.voice });
+        const k = kindOf(b.kind);
         const c = b.constraints;
-        vault.note(`You told your assistant: at most ${gbp(c.maxShare)} a month${c.dealbreakers.length ? ", never " + c.dealbreakers.join(", ") : ""}, ${c.money.length} payslip lines kept private, at most ${c.maxAnswers} answers per hunt.`);
+        if (k === "flat") vault.update({ constraints: c, persona: b.persona ?? v.persona, voice: b.voice ?? v.voice });
+        else vault.update({ rules: { ...v.rules, [k]: c }, persona: b.persona ?? v.persona, voice: b.voice ?? v.voice });
+        const u = useCase(k);
+        const limit = u.money ? `at most ${gbp(c.maxShare)}${k === "flat" ? " a month" : ""}` : `${c.dealbreakers.length} busy hour(s)`;
+        vault.note(`${u.title}: you told your assistant ${limit}${u.money && c.dealbreakers.length ? ", never " + c.dealbreakers.join(", ") : ""}${u.money ? `, ${c.money.length} payslip lines kept private` : ""}, at most ${c.maxAnswers} answers per decision.`);
         return send(res, 200, { ok: true });
       }
       if (route === "settings" && req.method === "POST") {
@@ -244,15 +260,19 @@ const httpServer = createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
       if (route === "start" && req.method === "POST") {
-        const b = await body<{ goal?: string }>(req);
-        const goal = b.goal?.trim() || DEFAULT_GOAL;
-        agent.runSession(goal).catch((e) => agent.publish({ kind: "status", from: name, text: `The hunt stopped: ${(e as Error).message}`, at: Date.now() }));
+        const b = await body<{ goal?: string; kind?: Kind }>(req);
+        const k = kindOf(b.kind);
+        if (!rulesFor(v, k)) return send(res, 409, { error: `tell your assistant your rules for the ${useCase(k).title.toLowerCase()} first` });
+        if (agent.isRunning()) return send(res, 409, { error: "a decision is already running" });
+        const goal = b.goal?.trim() || goalFor(k);
+        agent.runSession(goal, k).catch((e) => agent.publish({ kind: "status", from: name, text: `It stopped: ${(e as Error).message}`, at: Date.now() }));
         return send(res, 202, { ok: true });
       }
       if (route === "schedule" && req.method === "POST") {
-        const b = await body<{ goal?: string; at?: number | null }>(req);
-        vault.update({ schedule: b.at ? { goal: b.goal?.trim() || DEFAULT_GOAL, at: b.at } : undefined });
-        if (b.at) vault.note(`Your assistant will start the hunt by itself at ${new Date(b.at).toLocaleString("en-GB")}.`);
+        const b = await body<{ goal?: string; at?: number | null; kind?: Kind }>(req);
+        const k = kindOf(b.kind);
+        vault.update({ schedule: b.at ? { goal: b.goal?.trim() || goalFor(k), at: b.at, kind: k } : undefined });
+        if (b.at) vault.note(`Your assistant will start the ${useCase(k).title.toLowerCase()} by itself at ${new Date(b.at).toLocaleString("en-GB")}.`);
         return send(res, 200, { ok: true });
       }
       if (route === "tick" && req.method === "POST") return send(res, 200, { started: tick() });
