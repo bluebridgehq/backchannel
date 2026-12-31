@@ -84,7 +84,7 @@ This starts a small local stand in for the Sprites platform (`src/sim/fabric.ts`
 Open the links it prints. Each assistant serves three pages:
 
 - `/` is the home page: what Backchannel does, with rooms you can turn and a private room where you can try to send the payslip to the table and watch the guard stop it.
-- `/window` is the shared board everyone can see: the flats, which ones are not for all of us (without saying whose no), the talk at the table, the result, and what the nosy assistant tried.
+- `/window` is the shared board everyone can see: the result, then the hunt as five short steps you click through (chat bubbles in each assistant's own voice, the secret vote totals, blocked attacks shown right in the chat, and "Show the record" for the full detail). Beside it, what the nosy assistant tried, with the real error behind each try. The flats sit below, with the ones that are not for all of us marked, without saying whose no.
 - `/owner?key=...` is that person's private page: their payslip, their rules, what their assistant did for them, and after the hunt a private note on why the chosen flat works for them.
 
 Start the hunt from Ada's page.
