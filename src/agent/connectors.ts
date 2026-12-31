@@ -131,8 +131,10 @@ export function makeClients(pf: Platform, env = process.env) {
     return r.text();
   }
 
+  const pineIndex = process.env.BC_PINECONE_INDEX || "backchannel";
+
   async function pineconeUpsert(ns: string, records: Record<string, unknown>[]): Promise<void> {
-    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `/records/namespaces/${ns}/upsert`, {
+    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `/indexes/${pineIndex}/records/namespaces/${ns}/upsert`, {
       method: "POST",
       headers: { "content-type": "application/x-ndjson" },
       body: records.map((x) => JSON.stringify(x)).join("\n"),
@@ -141,7 +143,7 @@ export function makeClients(pf: Platform, env = process.env) {
   }
 
   async function pineconeSearch(ns: string, text: string, topK = 8): Promise<{ id: string; score: number; fields: Record<string, unknown> }[]> {
-    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `/records/namespaces/${ns}/search`, json({ query: { inputs: { text }, top_k: topK } }));
+    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `/indexes/${pineIndex}/records/namespaces/${ns}/search`, json({ query: { inputs: { text }, top_k: topK } }));
     if (!r.ok) throw new Error(`pinecone ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const data = (await r.json()) as { result: { hits: { _id: string; _score: number; fields: Record<string, unknown> }[] } };
     return data.result.hits.map((h) => ({ id: h._id, score: h._score, fields: h.fields }));

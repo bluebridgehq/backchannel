@@ -260,7 +260,7 @@ export async function startFabric(opts: FabricOptions) {
     }
     if (conn.provider === "pinecone") {
       let m;
-      if ((m = p.match(/^\/records\/namespaces\/([^/]+)\/upsert$/))) {
+      if ((m = p.match(/^\/indexes\/[^/]+\/records\/namespaces\/([^/]+)\/upsert$/))) {
         const ns = m[1];
         if (!pine.has(ns)) pine.set(ns, new Map());
         const lines = body.toString().split("\n").filter(Boolean);
@@ -270,7 +270,7 @@ export async function startFabric(opts: FabricOptions) {
         }
         return json(res, 201, {});
       }
-      if ((m = p.match(/^\/records\/namespaces\/([^/]+)\/search$/))) {
+      if ((m = p.match(/^\/indexes\/[^/]+\/records\/namespaces\/([^/]+)\/search$/))) {
         const ns = pine.get(m[1]) ?? new Map();
         const q = JSON.parse(body.toString());
         const qw = new Set(words(q.query?.inputs?.text ?? ""));
