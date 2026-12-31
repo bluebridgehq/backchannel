@@ -66,11 +66,19 @@ export function makeClients(pf: Platform, env = process.env) {
     };
     try {
       const text = await ask(c.providers.llm, c.ids.llm, c.llmPath, body(c));
-      if ((!text.trim() || (opts.usable && !opts.usable(text))) && c.backup) throw new Error("model gave an empty reply");
+      if ((!text.trim() || (opts.usable && !opts.usable(text))) && c.backup) throw new Error(`model gave no usable reply (${text.length} characters)`);
       return text;
     } catch (e) {
+      console.warn(`[model] first model: ${String((e as Error).message ?? e).slice(0, 160)}`);
       if (!c.backup) throw e;
-      return ask(c.backup.provider, c.backup.id, c.backup.path, body(c.backup));
+      try {
+        const text = await ask(c.backup.provider, c.backup.id, c.backup.path, body(c.backup));
+        if (!text.trim() || (opts.usable && !opts.usable(text))) console.warn(`[model] backup: no usable reply (${text.length} characters)`);
+        return text;
+      } catch (e2) {
+        console.warn(`[model] backup: ${String((e2 as Error).message ?? e2).slice(0, 160)}`);
+        throw e2;
+      }
     }
   }
 
