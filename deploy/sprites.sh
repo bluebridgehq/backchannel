@@ -21,6 +21,8 @@
 #   CONN_BOX_ada, CONN_BOX_bola, CONN_BOX_chidi      optional, one Box connection per person (deploy/box has
 #                                                    a demo payslip.txt for each person's folder)
 #   BOX_FOLDER_ada, BOX_FOLDER_bola, BOX_FOLDER_chidi, BOX_FOLDER_SHARED   Box folder ids
+#   SEED            yes (default) gives each assistant the demo rules unless its owner set some,
+#                   force resets them to the demo rules, no leaves the vaults empty
 #
 # Audits: a Sprite cannot fork another one from inside (the connector gateway will not reach the
 # Sprites API), so the audited Sprite restores itself to its sealed checkpoint with sprite-env,
@@ -75,6 +77,12 @@ for p in "${PEOPLE[@]}"; do
   do_ "fly sprites services register -o $ORG $p http --port 8080 --protocol http --restart always --cwd /home/sprite/app $envs -- node --experimental-strip-types src/agent/server.ts"
   do_ "fly sprites services register -o $ORG $p peer --port 8081 --protocol http --restart always --cwd /home/sprite/app --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081 -- node --experimental-strip-types src/agent/relay.ts"
   do_ "fly sprites config update -o $ORG $p --url-auth public"
+  # The vault starts empty. Give it the demo group's rules for all three decisions (kept if already set;
+  # SEED=force resets them, SEED=no skips this).
+  if [[ ${SEED:-yes} != no ]]; then
+    force=""; [[ ${SEED:-} == force ]] && force=" --force"
+    do_ "fly sprites exec -o $ORG -s $p -- sh -lc 'cd /home/sprite/app && node --experimental-strip-types scripts/seed-demo.ts $p http://localhost:8080 $key$force'"
+  fi
 done
 
 say "3. Grants: agents may reach each other's peer service, nothing else (no grant for http or sprite.exec)"
