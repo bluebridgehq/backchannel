@@ -133,20 +133,24 @@ export function makeClients(pf: Platform, env = process.env) {
 
   const pineIndex = process.env.BC_PINECONE_INDEX || "backchannel";
 
-  async function pineconeUpsert(ns: string, records: Record<string, unknown>[]): Promise<void> {
-    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `/indexes/${pineIndex}/records/namespaces/${ns}/upsert`, {
-      method: "POST",
-      headers: { "content-type": "application/x-ndjson" },
-      body: records.map((x) => JSON.stringify(x)).join("\n"),
-    });
-    if (!r.ok) throw new Error(`pinecone ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  const pineDocs = (ns: string) => `/indexes/${pineIndex}/namespaces/${ns}/documents`;
+  const pineHeaders = { "content-type": "application/json", "x-pinecone-api-version": "2026-10" };
+
+  // The index embeds chunk_text itself; the session id rides along as the title.
+  async function pineconeUpsert(ns: string, records: { _id: string; text: string; session?: string }[]): Promise<void> {
+    for (let i = 0; i < records.length; i += 90) {
+      const documents = records.slice(i, i + 90).map((x) => ({ _id: x._id, chunk_text: x.text, title: x.session ?? "" }));
+      const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `${pineDocs(ns)}/upsert`, { method: "POST", headers: pineHeaders, body: JSON.stringify({ documents }) });
+      if (!r.ok) throw new Error(`pinecone ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    }
   }
 
   async function pineconeSearch(ns: string, text: string, topK = 8): Promise<{ id: string; score: number; fields: Record<string, unknown> }[]> {
-    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `/indexes/${pineIndex}/records/namespaces/${ns}/search`, json({ query: { inputs: { text }, top_k: topK } }));
+    const body = { score_by: [{ fields: ["chunk_text"], query: text, type: "embed" }], top_k: topK, include_fields: ["chunk_text", "title"] };
+    const r = await pf.gateway(c.providers.pinecone, c.ids.pinecone, `${pineDocs(ns)}/search`, { method: "POST", headers: pineHeaders, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`pinecone ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    const data = (await r.json()) as { result: { hits: { _id: string; _score: number; fields: Record<string, unknown> }[] } };
-    return data.result.hits.map((h) => ({ id: h._id, score: h._score, fields: h.fields }));
+    const data = (await r.json()) as { matches: { _id: string; _score: number; chunk_text?: string; title?: string }[] };
+    return data.matches.map((m) => ({ id: m._id, score: m._score, fields: { text: m.chunk_text ?? "", session: m.title ?? "" } }));
   }
 
   async function listen(audio: Uint8Array, mime: string, hint?: string): Promise<string> {

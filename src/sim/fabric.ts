@@ -260,29 +260,23 @@ export async function startFabric(opts: FabricOptions) {
     }
     if (conn.provider === "pinecone") {
       let m;
-      if ((m = p.match(/^\/indexes\/[^/]+\/records\/namespaces\/([^/]+)\/upsert$/))) {
+      if ((m = p.match(/^\/indexes\/[^/]+\/namespaces\/([^/]+)\/documents\/upsert$/))) {
         const ns = m[1];
         if (!pine.has(ns)) pine.set(ns, new Map());
-        const lines = body.toString().split("\n").filter(Boolean);
-        for (const l of lines) {
-          const rec = JSON.parse(l);
-          pine.get(ns)!.set(rec._id ?? rec.id, rec);
-        }
-        return json(res, 201, {});
+        for (const doc of JSON.parse(body.toString()).documents ?? []) pine.get(ns)!.set(doc._id, doc);
+        return json(res, 202, { upserted_count: 1 });
       }
-      if ((m = p.match(/^\/indexes\/[^/]+\/records\/namespaces\/([^/]+)\/search$/))) {
+      if ((m = p.match(/^\/indexes\/[^/]+\/namespaces\/([^/]+)\/documents\/search$/))) {
         const ns = pine.get(m[1]) ?? new Map();
         const q = JSON.parse(body.toString());
-        const qw = new Set(words(q.query?.inputs?.text ?? ""));
-        const hits = [...ns.values()].map((rec) => {
-          const text = Object.values(rec).filter((v) => typeof v === "string").join(" ");
-          const ws = words(text);
+        const qw = new Set(words(q.score_by?.[0]?.query ?? ""));
+        const matches = [...ns.values()].map((doc) => {
+          const ws = words(String(doc.chunk_text ?? ""));
           const s = ws.filter((w) => qw.has(w)).length / Math.sqrt(ws.length + 1);
-          const { _id, id, ...fields } = rec as Record<string, unknown>;
-          return { _id: (_id ?? id) as string, _score: s, fields };
+          return { ...doc, _score: s };
         });
-        hits.sort((a, b) => b._score - a._score);
-        return json(res, 200, { result: { hits: hits.slice(0, q.query?.top_k ?? 8) }, usage: { read_units: 1 } });
+        matches.sort((a, b) => b._score - a._score);
+        return json(res, 200, { matches: matches.slice(0, q.top_k ?? 8), namespace: m[1] });
       }
       return json(res, 404, { error: `mock pinecone has no ${p}` });
     }
