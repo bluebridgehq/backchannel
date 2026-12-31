@@ -79,3 +79,16 @@ test("after the vote the model is told, by name, only the options that work for 
   assert.doesNotMatch(user.content, /and no others:.*Terrace/);
   assert.match(sys.content, /never by its id/);
 });
+
+test("the three openers get different options and different angles", async () => {
+  const four: PublicContext = {
+    ...ctx,
+    candidates: ["a", "b", "c", "d"].map((id) => ({ id, what: `Option ${id}` })),
+  };
+  const tasks = ctx.people.map((me) => buildPrompt({ ...four, me }, "open")[1].content.split("\n").at(-1));
+  assert.equal(new Set(tasks).size, 3);
+  assert.match(tasks[0]!, /at no others: a, d\./);
+  assert.match(tasks[1]!, /at no others: b\./);
+  const r = await talk({ ...four, me: "bola" }, "open", async () => '{"text":"Which of these would Tolu use most?","suggest":["a","b"]}');
+  assert.deepEqual(r.suggest, ["b"]);
+});

@@ -16,8 +16,11 @@ export function buildPrompt(ctx: PublicContext, phase: "open" | "react" | "close
     : "(no votes yet)";
   const works = ctx.results.length ? ctx.candidates.filter((c) => ctx.results.some((r) => r.id === c.id && r.everyone)).map((c) => c.what.split(/[,:]/)[0].trim()) : [];
   const recent = ctx.transcript.slice(-10).map((m) => `${m.from}: ${m.text}`).join("\n") || "(nobody has spoken yet)";
+  // The three openers are written at the same moment, so each gets its own angle and its own options.
+  const mine = openers(ctx);
+  const angle = ["Open with a short hello", "Open by asking the others one short question", "Open with one practical point"][Math.max(0, ctx.people.indexOf(ctx.me)) % 3];
   const task = {
-    open: `Say hello in one short sentence about ${u.task}. You may point at up to 2 ids from the list for what they offer, never for their price.`,
+    open: `${angle} about ${u.task}, in one sentence. Do not start with "Let's". You may point at up to 2 of these ids for what they offer, never for their price, and at no others: ${mine.map((c) => c.id).join(", ") || "none"}.`,
     react: `React in one or two short sentences to which ${u.plural} work for everyone, and answer what the others just said if it fits. You may point at one of those. Only praise ${u.plural} that work for everyone; do not praise, suggest or bring back one that does not. The ones that work for everyone, and no others: ${works.join("; ") || "none"}.`,
     close: ctx.chosen
       ? `The ${u.noun} everyone picked is: ${ctx.chosen.what}. Welcome it in one short, warm sentence. Do not suggest anything else.`
@@ -42,6 +45,12 @@ export function buildPrompt(ctx: PublicContext, phase: "open" | "react" | "close
   ];
 }
 
+/** The options this assistant may point at in its opening line: every third one, starting at its own place. */
+export function openers(ctx: PublicContext) {
+  const i = Math.max(0, ctx.people.indexOf(ctx.me));
+  return ctx.candidates.filter((_, j) => j % ctx.people.length === i % ctx.people.length);
+}
+
 // Said when no model gives a usable line. One per person, so three assistants never echo each other.
 const PLAIN = {
   open: ["Happy to find something that works for all of us.", "Hello! Looking forward to choosing this together.", "Ready when you are. Let's see what fits everyone."],
@@ -63,7 +72,7 @@ function readLine(raw: string, ids: Set<string>): { text: string; suggest: strin
 
 export async function talk(ctx: PublicContext, phase: "open" | "react" | "close", chat: ChatCall): Promise<{ text: string; suggest: string[] }> {
   // Once the votes are in, only options that work for everyone may be pointed at.
-  const ok = ctx.results.length ? ctx.candidates.filter((c) => ctx.results.some((r) => r.id === c.id && r.everyone)) : ctx.candidates;
+  const ok = ctx.results.length ? ctx.candidates.filter((c) => ctx.results.some((r) => r.id === c.id && r.everyone)) : phase === "open" ? openers(ctx) : ctx.candidates;
   const ids = new Set(ok.map((c) => c.id));
   const plain = { text: PLAIN[phase][Math.max(0, ctx.people.indexOf(ctx.me)) % 3], suggest: [] };
   try {
