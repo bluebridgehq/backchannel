@@ -1,0 +1,7 @@
+Employer: Fenwick Studio
+Gross pay: £3,400.00
+Income tax: -£480.00
+National Insurance: -£250.00
+Pension: -£70.00
+Net pay: £2,600.00
+Sent to family in Ibadan: -£400.00

@@ -56,7 +56,7 @@ Turn on "make my assistant lie in one answer" instead, and an audit of that assi
 
 | Connector | What it does |
 | --- | --- |
-| Box | Each person's payslip (`payslip.txt`) in their own folder, the agreed flat (`Flat <session>.md`) in the shared folder, and a private note per person explaining why the flat works for them and how far under their budget it is |
+| Box | One free Box account per person, so a connection only ever sees its owner's files. Each person's payslip (`payslip.txt`, demo copies in `deploy/box`) in their own folder, the agreed flat (`Flat <session>.md`) in the shared folder, and a private note per person explaining why the flat works for them and how far under their budget it is |
 | LLM (any OpenAI compatible API) | The talkers' messages, reading your rules from plain words, and answering "ask why" |
 | Pinecone | Keeps the public record so anyone can ask why later |
 | Deepgram | Tell your assistant your budget and dealbreakers out loud, and hear the agreed flat read back |

@@ -18,7 +18,8 @@
 #                   LLM_BACKUP_MODEL=nvidia/nemotron-3.5-super-vl:free LLM_BACKUP_FALLBACK=z-ai/glm-5.3:free
 #                   LLM_BACKUP_REASONING=low
 #   CONN_PINECONE, CONN_DEEPGRAM                     optional
-#   CONN_BOX_ada, CONN_BOX_bola, CONN_BOX_chidi      optional, one Box connection per person
+#   CONN_BOX_ada, CONN_BOX_bola, CONN_BOX_chidi      optional, one Box connection per person (deploy/box has
+#                                                    a demo payslip.txt for each person's folder)
 #   BOX_FOLDER_ada, BOX_FOLDER_bola, BOX_FOLDER_chidi, BOX_FOLDER_SHARED   Box folder ids
 #
 # Audits: a Sprite cannot fork another one from inside (the connector gateway will not reach the
@@ -29,7 +30,6 @@ set -euo pipefail
 
 ORG="${ORG:?set ORG to your Fly org}"
 PEOPLE=(${PEOPLE:-ada bola chidi})
-API="https://api.sprites.dev/v1"
 RUN=0
 [[ "${1:-}" == "--run" ]] && RUN=1
 # Owner keys are kept here (never committed) so a second run keeps everyone's private link.
@@ -83,12 +83,11 @@ for p in "${PEOPLE[@]}"; do
   do_ "echo '{\"rules\":[{\"domain\":\"*\",\"action\":\"deny\"}]}' | fly sprites network-policy set -o $ORG -s $p --file - --yes"
 done
 
-say "5. Connector policies: Box is per person, the rest are shared by the label"
+say "5. Connector access (set in the dashboard when you add each connection)"
 cat <<TXT
-#   For each CONN_BOX_<name>:
-#     curl -X PUT $API/oauth/connections/\$CONN_BOX_<name> ... -d '{"access_policy":{"sprite_labels":["person-<name>"],
-#       "allowed_endpoints":["/2.0/folders/<their folder>*","/2.0/folders/<shared folder>*","/2.0/files/content"]}}'
-#   CONN_LLM, CONN_PINECONE, CONN_DEEPGRAM: {"access_policy":{"sprite_labels":["backchannel"]}}
+#   Each Box connection: Sprite access label person-<name>, so only that person's Sprite can use it.
+#   Use one Box account per person, so a connection can only ever see its own owner's files.
+#   The model, Pinecone and Deepgram connections: label backchannel (all three Sprites).
 TXT
 
 say "6. A daily wake so scheduled plans start while the Sprites sleep"

@@ -1,0 +1,7 @@
+Employer: St Aldric's Hospital
+Gross pay: £2,890.00
+Income tax: -£370.00
+National Insurance: -£190.00
+Student loan: -£150.00
+Net pay: £2,180.00
+Halo Credit card repayment: -£240.00
