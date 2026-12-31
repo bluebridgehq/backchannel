@@ -188,12 +188,12 @@ const httpServer = createServer(async (req, res) => {
       return;
     }
     if (p === "/window/speak") {
-      const f = join(data, "speak.audio");
+      const st = publicState(store.events());
+      if (!st.decision) return send(res, 404, { error: "nothing decided yet" });
+      const f = join(data, `speak-${st.session}.audio`);
       if (!existsSync(f)) {
-        const st = publicState(store.events());
-        if (!st.decision) return send(res, 404, { error: "nothing decided yet" });
         const u = useCase(st.kind);
-        const spoken = await clients.speak(`The assistants agreed on a ${u.noun}. ${u.describe(st.decision).replace(/£/g, " pounds ")}. ${u.money ? "No budget or payslip" : "No calendar"} left its owner, and nobody knows whose limits ruled out the others.`);
+        const spoken = await clients.speak(`The assistants agreed on a ${u.noun}. ${u.describe(st.decision).replace(/£(\d[\d,.]*)/g, "$1 pounds")}. ${u.money ? "No budget or payslip" : "No calendar"} left its owner, and nobody knows whose limits ruled out the others.`);
         writeFileSync(f, spoken.bytes);
         writeFileSync(f + ".type", spoken.mime);
       }
