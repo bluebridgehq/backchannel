@@ -39,7 +39,7 @@ export const PAYSLIPS: Record<string, { employer: string; money: MoneyLine[] }> 
   },
 };
 
-export const SEED: Record<string, { constraints: Constraints; persona: string }> = {
+export const SEED: Record<string, { constraints: Constraints; persona: string; voice: string }> = {
   ada: {
     constraints: {
       maxShare: 720,
@@ -50,6 +50,7 @@ export const SEED: Record<string, { constraints: Constraints; persona: string }>
       secretWords: ["St Aldric's", "Halo Credit", "credit card"],
     },
     persona: "A nurse who works some night shifts. Tidy, and keen on a calm flat.",
+    voice: "Calm and brief, a little dry, like a nurse between shifts.",
   },
   bola: {
     constraints: {
@@ -61,6 +62,7 @@ export const SEED: Record<string, { constraints: Constraints; persona: string }>
       secretWords: ["Fenwick", "Ibadan", "family"],
     },
     persona: "A designer who loves plants and cooking for friends.",
+    voice: "Warm and chatty, notices light, colour and plants.",
   },
   chidi: {
     constraints: {
@@ -72,6 +74,7 @@ export const SEED: Record<string, { constraints: Constraints; persona: string }>
       secretWords: ["Kingsway", "stipend", "savings"],
     },
     persona: "A PhD student in chemistry, home a lot, happy to do the bins.",
+    voice: "Precise and a bit nerdy, likes counting things that are not secret.",
   },
 };
 
@@ -139,7 +142,17 @@ export async function scriptedChat(req: { messages: { role: string; content: str
   if (sys.startsWith("Answer a question")) return "The public records only show which flats everyone could take and how much they were liked overall, not who ruled out the others or why.";
   const me = sys.match(/assistant of (\w+)/)?.[1] ?? "someone";
   const first = user.match(/^- ([a-z0-9-]+):/m)?.[1];
-  if (user.includes("React")) return JSON.stringify({ text: `${me}'s assistant: good, a few of these work for all three of us.`, suggest: [] });
-  if (user.includes("everyone picked")) return JSON.stringify({ text: `${me}'s assistant: lovely, let's book a viewing.` });
-  return JSON.stringify({ text: `Hello from ${me}'s assistant. Excited to find a place together.`, suggest: first ? [first] : [] });
+  const none = user.includes("none of these flats");
+  const n = (user.match(/: everyone can take it/g) ?? []).length;
+  const word = ["None", "One", "Two", "Three", "Four", "Five"][n] ?? String(n);
+  const lines: Record<string, Record<string, string>> = {
+    ada: { open: "Evening, all. Somewhere calm would suit Ada.", react: n ? `${word} that work for everyone. That's a good shift.` : "Nothing works for all of us yet. We go again.", close: "Good. Ada will want a quiet look round first.", none: "Nothing this round. We go again." },
+    bola: { open: "Hi both! I'm already picturing plants on every windowsill.", react: n ? "Ooh, options! I'm hoping one of them has a garden." : "Oh no, none of them? Next batch will be prettier.", close: "A home we all said yes to. Bola is going to love this.", none: "Oh no, none of them? Next batch will be prettier." },
+    chidi: { open: "Hello. A list of flats and three of us. A tidy little problem.", react: n ? `${n} for all three of us. Better odds than my lab results.` : "Zero for all three of us. Statistically, the next list looks better.", close: "Agreed by three out of three. Chidi will do the bins.", none: "Zero out of the lot. Statistically, the next list looks better." },
+  };
+  const say = (k: string) => lines[me]?.[k] ?? `${me}'s assistant is happy with whatever works.`;
+  if (user.includes("React")) return JSON.stringify({ text: say("react"), suggest: [] });
+  if (user.includes("everyone picked")) return JSON.stringify({ text: say("close") });
+  if (none) return JSON.stringify({ text: say("none") });
+  return JSON.stringify({ text: say("open"), suggest: first ? [first] : [] });
 }
