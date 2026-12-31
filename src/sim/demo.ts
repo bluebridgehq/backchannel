@@ -148,14 +148,26 @@ export function demoOptions(root: string, extra: Partial<FabricOptions> = {}): F
 }
 
 export async function seed(agentUrl: (n: string) => string) {
-  for (const p of PEOPLE) {
-    const r = await fetch(`${agentUrl(p)}/owner/api/confirm?key=${ownerKey(p)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(SEED[p]) });
-    if (!r.ok) throw new Error(`seed ${p}: ${await r.text()}`);
-    for (const [kind, constraints] of Object.entries(OTHER_RULES[p])) {
-      const q = await fetch(`${agentUrl(p)}/owner/api/confirm?key=${ownerKey(p)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, constraints }) });
-      if (!q.ok) throw new Error(`seed ${p} ${kind}: ${await q.text()}`);
-    }
+  for (const p of PEOPLE) await seedOne(p, agentUrl(p), ownerKey(p), { force: true });
+}
+
+/**
+ * Gives one person's assistant the demo rules for every decision, through its own owner API.
+ * Without force, a decision the owner already set rules for is left alone. Returns what it set.
+ */
+export async function seedOne(p: string, url: string, key: string, opt: { force?: boolean } = {}): Promise<string[]> {
+  const api = (route: string, body?: unknown) =>
+    fetch(`${url}/owner/api/${route}?key=${encodeURIComponent(key)}`, body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const state = await (await api("state")).json();
+  const set: string[] = [];
+  const all: [Kind, object][] = [["flat", SEED[p]], ...Object.entries(OTHER_RULES[p]).map(([kind, constraints]) => [kind as Kind, { constraints }] as [Kind, object])];
+  for (const [kind, body] of all) {
+    if (state.rules?.[kind] && !opt.force) continue;
+    const r = await api("confirm", { kind, ...body });
+    if (!r.ok) throw new Error(`seed ${p} ${kind}: ${await r.text()}`);
+    set.push(kind);
   }
+  return set;
 }
 
 /** A model stand in for tests: predictable, and it never knows anything secret either. */
