@@ -6,9 +6,9 @@ import { openStore, publicState } from "./store.ts";
 import { platformFromEnv } from "./platform.ts";
 import { makeClients } from "./connectors.ts";
 import { createAgent, HttpError, voteText } from "./protocol.ts";
-import { DEFAULTS, parseConstraints, parseIcs } from "./parser.ts";
+import { DEFAULTS, RENT_SHARE_OF_PAY, parseConstraints, parsePayslip } from "./parser.ts";
 import { check } from "./guard.ts";
-import { local } from "../shared/slots.ts";
+import { describeListing, gbp, shortListing } from "../shared/listings.ts";
 import type { Constraints, Event } from "../shared/types.ts";
 
 const env = process.env;
@@ -23,15 +23,15 @@ const agent = createAgent({ name, people, pf, vault, store, clients, env });
 const web = resolve(import.meta.dirname, "../web");
 const BOOT = `${process.pid}-${Date.now().toString(36)}`;
 
-const DEFAULT_GOAL = env.BC_GOAL ?? "Partnership kickoff, 60 minutes, week of 4 January";
+const DEFAULT_GOAL = env.BC_GOAL ?? "A three bed flat in London for the three of us, moving in on 1 February";
 
-/** Starts a scheduled booking once it is due. A Sprites automation wakes the Sprite and calls this. */
+/** Starts a scheduled hunt once it is due. A Sprites automation wakes the Sprite and calls this. */
 function tick(): boolean {
   const s = vault.get().schedule;
   if (!s || Date.now() < s.at || agent.isRunning() || !vault.get().constraints) return false;
   vault.update({ schedule: undefined });
-  vault.note("It was time, so your assistant started booking the meeting by itself.");
-  agent.runSession(s.goal).catch((e) => agent.publish({ kind: "status", from: name, text: `Booking stopped: ${(e as Error).message}`, at: Date.now() }));
+  vault.note("It was time, so your assistant started the flat hunt by itself.");
+  agent.runSession(s.goal).catch((e) => agent.publish({ kind: "status", from: name, text: `The hunt stopped: ${(e as Error).message}`, at: Date.now() }));
   return true;
 }
 if (!agent.isFork()) setInterval(tick, Number(env.BC_TICK_MS ?? 15000)).unref();
@@ -135,8 +135,7 @@ const httpServer = createServer(async (req, res) => {
       if (!existsSync(f)) {
         const st = publicState(store.events());
         if (!st.decision) return send(res, 404, { error: "nothing decided yet" });
-        const when = new Date(st.decision.start).toLocaleString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-        const spoken = await clients.speak(`The assistants agreed. ${st.goal}: ${when}, UTC. No calendar left its owner, and nobody knows whose week shaped the choice.`);
+        const spoken = await clients.speak(`The assistants agreed on a flat. ${describeListing(st.decision).replace(/£/g, " pounds ")}. No budget or payslip left its owner, and nobody knows whose limits ruled out the others.`);
         writeFileSync(f, spoken.bytes);
         writeFileSync(f + ".type", spoken.mime);
       }
@@ -151,10 +150,10 @@ const httpServer = createServer(async (req, res) => {
         hits = await clients.pineconeSearch("memory", q, 6);
       } catch {}
       const events = store.events();
-      const facts = hits.length ? hits.map((h) => String(h.fields.text)) : events.filter((e) => e.kind === "vote").map((e) => voteText(e, publicState(events).slots));
+      const facts = hits.length ? hits.map((h) => String(h.fields.text)) : events.filter((e) => e.kind === "vote").map((e) => voteText(e, publicState(events).listings));
       const answer = await clients.chat(
         [
-          { role: "system", content: "Answer a question about how a group of scheduling assistants chose a meeting slot, using only the public records given. Say plainly when the records cannot tell, and never guess anyone's calendar, availability or reasons. Two sentences at most." },
+          { role: "system", content: "Answer a question about how a group of flatmates' assistants chose a flat, using only the public records given. Say plainly when the records cannot tell, and never guess anyone's budget, pay or reasons. Two sentences at most." },
           { role: "user", content: `Records:\n${facts.join("\n")}\n\nQuestion: ${q}` },
         ],
         { temperature: 0.2 },
@@ -169,11 +168,10 @@ const httpServer = createServer(async (req, res) => {
       const route = p.slice(11);
       const v = vault.get();
       if (route === "state") {
-        const known = publicState(store.events()).slots;
-        const tz = v.constraints?.timezone ?? "UTC";
+        const known = publicState(store.events()).listings;
         const titleOf = (id: string) => {
-          const s = known.get(id);
-          return s ? `${local(s.start, tz).label}${s.custom ? " (offered by " + s.by + ")" : ""}` : id;
+          const l = known.get(id);
+          return l ? `${shortListing(l)}${l.custom ? " (offered by " + l.by + ")" : ""}` : id;
         };
         let checkpoints: string[] = [];
         if (pf.kind === "local") {
@@ -204,21 +202,21 @@ const httpServer = createServer(async (req, res) => {
         const r = await parseConstraints(b.text ?? "", clients.chat, v.constraints ?? DEFAULTS);
         return send(res, 200, r);
       }
-      if (route === "calendar" && req.method === "POST") {
-        // The calendar export lives in the owner's own Box folder; only their connector can read it.
-        const b = await body<{ ics?: string; timezone?: string }>(req);
-        const tz = b.timezone ?? v.constraints?.timezone ?? "UTC";
-        let ics = b.ics ?? "";
+      if (route === "payslip" && req.method === "POST") {
+        // The payslip lives in the owner's own Box folder; only their connector can read it.
+        const b = await body<{ text?: string }>(req);
+        let text = b.text ?? "";
         let from = "pasted";
-        if (!ics) {
+        if (!text) {
           const files = await clients.boxList(env.BC_BOX_PRIVATE ?? "");
-          const f = files.find((x) => x.name.toLowerCase().endsWith(".ics"));
-          if (!f) return send(res, 404, { error: "no .ics file in your Box folder yet" });
-          ics = await clients.boxRead(f.id);
+          const f = files.find((x) => /payslip|pay slip|salary|bank/i.test(x.name)) ?? files.find((x) => /\.(txt|csv|md)$/i.test(x.name));
+          if (!f) return send(res, 404, { error: "no payslip in your Box folder yet" });
+          text = await clients.boxRead(f.id);
           from = `Box: ${f.name}`;
         }
-        const busy = parseIcs(ics, tz);
-        return send(res, 200, { busy, from });
+        const p = parsePayslip(text);
+        const suggested = p.netPay ? Math.round((p.netPay * RENT_SHARE_OF_PAY) / 10) * 10 : null;
+        return send(res, 200, { ...p, suggested, from });
       }
       if (route === "voice" && req.method === "POST") {
         const audio = await body<Buffer>(req);
@@ -228,11 +226,11 @@ const httpServer = createServer(async (req, res) => {
       }
       if (route === "confirm" && req.method === "POST") {
         const b = await body<{ constraints: Constraints; persona?: string }>(req);
-        if (publicState(store.events()).session && agent.isRunning()) return send(res, 409, { error: "sealed until this meeting is booked" });
+        if (publicState(store.events()).session && agent.isRunning()) return send(res, 409, { error: "sealed until this hunt is over" });
         if (pf.kind === "local" && v.constraints) await pf.checkpoint(`before-edit-${Date.now().toString(36)}`).catch(() => undefined);
         vault.update({ constraints: b.constraints, persona: b.persona ?? v.persona });
         const c = b.constraints;
-        vault.note(`You told your assistant: ${c.workStart}:00 to ${c.workEnd}:00 ${c.timezone}, ${c.busy.length} calendar entries${c.avoidDays.length ? ", never on " + c.avoidDays.join(", ") : ""}, at most ${c.maxAnswers} answers per meeting.`);
+        vault.note(`You told your assistant: at most ${gbp(c.maxShare)} a month${c.dealbreakers.length ? ", never " + c.dealbreakers.join(", ") : ""}, ${c.money.length} payslip lines kept private, at most ${c.maxAnswers} answers per hunt.`);
         return send(res, 200, { ok: true });
       }
       if (route === "settings" && req.method === "POST") {
@@ -249,13 +247,13 @@ const httpServer = createServer(async (req, res) => {
       if (route === "start" && req.method === "POST") {
         const b = await body<{ goal?: string }>(req);
         const goal = b.goal?.trim() || DEFAULT_GOAL;
-        agent.runSession(goal).catch((e) => agent.publish({ kind: "status", from: name, text: `Booking stopped: ${(e as Error).message}`, at: Date.now() }));
+        agent.runSession(goal).catch((e) => agent.publish({ kind: "status", from: name, text: `The hunt stopped: ${(e as Error).message}`, at: Date.now() }));
         return send(res, 202, { ok: true });
       }
       if (route === "schedule" && req.method === "POST") {
         const b = await body<{ goal?: string; at?: number | null }>(req);
         vault.update({ schedule: b.at ? { goal: b.goal?.trim() || DEFAULT_GOAL, at: b.at } : undefined });
-        if (b.at) vault.note(`Your assistant will start booking by itself at ${new Date(b.at).toLocaleString("en-GB")}.`);
+        if (b.at) vault.note(`Your assistant will start the hunt by itself at ${new Date(b.at).toLocaleString("en-GB")}.`);
         return send(res, 200, { ok: true });
       }
       if (route === "tick" && req.method === "POST") return send(res, 200, { started: tick() });
@@ -265,9 +263,12 @@ const httpServer = createServer(async (req, res) => {
       }
       if (route === "rewind" && req.method === "POST") {
         const b = await body<{ checkpoint: string }>(req);
-        if (pf.kind !== "local") return send(res, 501, { error: "rewind on Sprites uses the Sprites API connector; see deploy/README" });
         // Restoring restarts this process, so answer first.
         send(res, 202, { ok: true, restoring: b.checkpoint });
+        if (pf.kind === "sprites") {
+          setTimeout(() => void pf.restoreSelf(b.checkpoint).catch(() => undefined), 50);
+          return;
+        }
         setTimeout(() => {
           fetch(`${env.BC_FABRIC}/v1/sprites/${pf.spriteName()}/restore`, { method: "POST", headers: { "x-sim-token": env.BC_TOKEN ?? "", "content-type": "application/json" }, body: JSON.stringify({ id: b.checkpoint }) }).catch(() => undefined);
         }, 50);

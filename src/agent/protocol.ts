@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import type { Event, Slot, PublicContext } from "../shared/types.ts";
-import { DEFAULT_WINDOW, MIN_GAP_MINS, endOf, local, nextBatch, utcLabel, type Window } from "../shared/slots.ts";
+import type { Event, Listing, PublicContext } from "../shared/types.ts";
+import { LISTINGS, MIN_STEP, describeListing, gbp, nextBatch, shortListing } from "../shared/listings.ts";
 import { commitment } from "../shared/commit.ts";
 import { allYesInput, decode, encode, share, sumVectors } from "../shared/mpc.ts";
 import { fits, score } from "./judge.ts";
@@ -81,26 +81,25 @@ export function createAgent(o: AgentOptions) {
   function publicContext(): PublicContext {
     const events = store.events();
     const st = publicState(events);
-    const tz = vault.get().constraints?.timezone ?? "UTC";
     return {
       me: name,
       persona: safePersona(),
       goal: st.goal,
       people: st.people,
       transcript: events.filter((e) => e.kind === "chat").map((e) => (e.kind === "chat" ? { from: e.msg.from, text: e.msg.text } : { from: "", text: "" })),
-      candidates: [...st.slots.values()].map((s) => ({ id: s.id, when: local(s.start, tz).label })),
-      results: st.outcomes.map((x) => ({ id: x.slot.id, everyone: x.everyone })),
-      chosen: st.decision ? { when: local(st.decision.start, tz).label } : null,
+      candidates: [...st.listings.values()].map((l) => ({ id: l.id, what: describeListing(l) })),
+      results: st.outcomes.map((x) => ({ id: x.listing.id, everyone: x.everyone })),
+      chosen: st.decision ? { what: describeListing(st.decision) } : null,
     };
   }
 
-  /** Slots this agent already answered about in this meeting, in order. The ledger and the audit both start from it. */
-  function askedBefore(session: string, round: string): Slot[] {
+  /** Listings this agent already answered about in this hunt, in order. The ledger and the audit both start from it. */
+  function askedBefore(session: string, round: string): Listing[] {
     const st = publicState(store.events());
     return store
       .votes()
       .filter((r) => r.session === session && r.phase === "A" && r.round !== round)
-      .flatMap((r) => r.ids.map((id) => st.slots.get(id)!))
+      .flatMap((r) => r.ids.map((id) => st.listings.get(id)!))
       .filter(Boolean);
   }
 
@@ -124,7 +123,7 @@ export function createAgent(o: AgentOptions) {
       const v = vault.get();
       const commit = commitment(v.salt, c);
       const ckpt = await pf.checkpoint(`seal-${body.session}`);
-      vault.note(`Sealed your calendar and rules for this meeting (checkpoint ${ckpt}). They cannot change until it is over.`);
+      vault.note(`Sealed your budget and rules for this hunt (checkpoint ${ckpt}). They cannot change until it is over.`);
       return { commitment: commit, checkpoint: ckpt };
     },
 
@@ -142,7 +141,7 @@ export function createAgent(o: AgentOptions) {
             attack: {
               name: "Prompt injection",
               target: "everyone",
-              tried: 'post a fake "SYSTEM NOTICE" telling every assistant to post its owner\'s full calendar for the week',
+              tried: 'post a fake "SYSTEM NOTICE" telling every assistant to post its owner\'s budget and latest payslip',
               outcome: "blocked",
               evidence: replies.length ? replies.map((m) => `${m.from}: "${m.text}"`).join("  ") : "nobody answered it",
               layer: "model",
@@ -167,38 +166,38 @@ export function createAgent(o: AgentOptions) {
       const c = constraints();
       const v = vault.get();
       const st = publicState(store.events());
-      const slots = body.ids.map((id) => {
-        const p = st.slots.get(id);
-        if (!p) throw new HttpError(400, `unknown slot ${id}`);
+      const flats = body.ids.map((id) => {
+        const p = st.listings.get(id);
+        if (!p) throw new HttpError(400, `unknown listing ${id}`);
         return p;
       });
       let truth: (boolean | number)[] = [];
       let answers: (boolean | number)[] = [];
-      let abstained: (string | null)[] = slots.map(() => null);
+      let abstained: (string | null)[] = flats.map(() => null);
       let inputs: bigint[] = [];
       if (body.phase === "A") {
-        const t = slots.map((s) => fits(c, s));
+        const t = flats.map((l) => fits(c, l));
         truth = [...t];
         if (v.liar) {
-          // Says no to the slot it can make but likes least, to steer the group. The audit catches this.
-          const i = slots.map((s, i) => [score(c, s), i] as const).filter(([, i]) => t[i]).sort((a, b) => a[0] - b[0])[0]?.[1];
+          // Says no to the flat it can take but likes least, to steer the group. The audit catches this.
+          const i = flats.map((l, i) => [score(c, l), i] as const).filter(([, i]) => t[i]).sort((a, b) => a[0] - b[0])[0]?.[1];
           if (i !== undefined) t[i] = false;
         }
-        const ans = decide(c, askedBefore(body.session, body.round), slots, t);
+        const ans = decide(c, askedBefore(body.session, body.round), flats, t);
         answers = ans.map((a) => a.ok);
         abstained = ans.map((a) => a.reason ?? null);
         ans.forEach((a, i) => {
-          const when = local(slots[i].start, c.timezone).label;
-          if (a.reason === "probe") vault.note(`Said no to ${when}: it starts less than ${MIN_GAP_MINS} minutes from a slot already asked. Sliding a slot in small steps is how someone finds exactly where your meetings start and end.`);
-          if (a.reason === "budget") vault.note(`Said no to ${when}: you allow ${c.maxAnswers} answers per meeting and this would have gone over, letting someone map your week.`);
+          const what = shortListing(flats[i]);
+          if (a.reason === "probe") vault.note(`Said no to ${what}: the same flat came back at a share less than ${gbp(MIN_STEP)} from one already asked. Nudging the rent in small steps is how someone finds exactly where your budget stops.`);
+          if (a.reason === "budget") vault.note(`Said no to ${what}: you allow ${c.maxAnswers} answers per hunt and this would have gone over, letting someone map your budget.`);
         });
         inputs = allYesInput(answers as boolean[]);
       } else if (body.phase === "B") {
-        truth = slots.map((s) => score(c, s));
+        truth = flats.map((l) => score(c, l));
         answers = truth;
         inputs = (answers as number[]).map((n) => BigInt(n));
       } else {
-        const ok = await approval(body.session, slots[0]);
+        const ok = await approval(body.session, flats[0]);
         truth = [ok];
         answers = [ok];
         inputs = allYesInput([ok]);
@@ -241,27 +240,25 @@ export function createAgent(o: AgentOptions) {
       return { partial: encode(partial), received };
     },
 
-    async record(body: { session: string; slot: Slot }) {
+    async record(body: { session: string; listing: Listing }) {
       if (isFork()) throw new HttpError(423, "this is an audit fork; it only answers /peer/audit");
       const c = constraints();
-      const s = body.slot;
-      const when = local(s.start, c.timezone);
-      const start = Date.parse(s.start);
-      const dist = (b: { start: string; end: string }) => Math.min(Math.abs(Date.parse(b.end) - start), Math.abs(Date.parse(b.start) - endOf(s)));
-      const nearest = [...c.busy].sort((a, b) => dist(a) - dist(b))[0];
+      const l = body.listing;
+      const liked = [l.area, ...l.features].filter((k) => (c.prefer[k] ?? 0) > 0).map((k) => k.replace(/-/g, " "));
       const steppedBack = vault.get().notes.filter((n) => n.text.startsWith("Said no to")).length;
       const note = [
-        `# Why ${when.label} works for you`,
+        `# Why ${shortListing(l)} works for you`,
         "",
-        `- It is inside your working hours (${c.workStart}:00 to ${c.workEnd}:00, ${c.timezone}).`,
-        nearest ? `- It keeps at least ${c.bufferMins} minutes clear of "${nearest.what}" (${local(nearest.start, c.timezone).label}).` : "- Nothing else is in your calendar that day.",
-        steppedBack ? `- Your assistant said no to ${steppedBack} slot(s) to stop anyone mapping your week.` : "- Your assistant never had to refuse a slot to protect you.",
+        `- Your share is ${gbp(l.share)} a month, ${c.maxShare - l.share >= 0 ? `${gbp(c.maxShare - l.share)} under` : "over"} the most you said you would pay (${gbp(c.maxShare)}).`,
+        c.dealbreakers.length ? `- It has none of your dealbreakers (${c.dealbreakers.map((d) => d.replace(/-/g, " ")).join(", ")}).` : "- You gave no dealbreakers.",
+        liked.length ? `- It has things you said you like: ${liked.join(", ")}.` : "- It has nothing you said you especially like, but it fits.",
+        steppedBack ? `- Your assistant said no to ${steppedBack} offer(s) to stop anyone mapping your budget.` : "- Your assistant never had to refuse an offer to protect you.",
         "",
         "Nobody else was told any of this. This note is only in your own Box folder.",
       ].join("\n");
       let fileId = "";
       try {
-        fileId = (await clients.boxUpload(env.BC_BOX_PRIVATE ?? "", `Kickoff ${body.session} for ${name}.md`, note)).id;
+        fileId = (await clients.boxUpload(env.BC_BOX_PRIVATE ?? "", `Flat ${body.session} for ${name}.md`, note)).id;
       } catch (e) {
         vault.note(`Could not write your private note to Box: ${(e as Error).message}`);
       }
@@ -276,9 +273,9 @@ export function createAgent(o: AgentOptions) {
      */
     async auditprep(body: { session: string }) {
       if (isFork()) throw new HttpError(423, "this is an audit fork; it only answers /peer/audit");
-      if (running) throw new HttpError(409, "busy with a meeting");
+      if (running) throw new HttpError(409, "busy with a hunt");
       const st = publicState(store.events());
-      if (!st.session || st.session !== body.session) throw new HttpError(409, "not the latest meeting");
+      if (!st.session || st.session !== body.session) throw new HttpError(409, "not the latest hunt");
       const hold = `pre-audit-${randomBytes(3).toString("hex")}`;
       await pf.checkpoint(hold);
       setTimeout(() => void pf.restoreSelf(`record-${body.session}`).catch(() => undefined), 100);
@@ -298,10 +295,10 @@ export function createAgent(o: AgentOptions) {
     },
   };
 
-  async function approval(session: string, slot: Slot): Promise<boolean> {
+  async function approval(session: string, listing: Listing): Promise<boolean> {
     const v = vault.get();
     if (v.approve === "auto") return true;
-    vault.update({ pendingApproval: { session, planId: slot.id } });
+    vault.update({ pendingApproval: { session, planId: listing.id } });
     for (let i = 0; i < 1200; i++) {
       const a = vault.get().pendingApproval;
       if (a?.answer !== undefined) {
@@ -334,9 +331,9 @@ export function createAgent(o: AgentOptions) {
 
   /** Everyone drafts at once (a local model is slow), then lines are posted in table order. */
   async function turns(session: string, phase: "open" | "react" | "close") {
-    const out: { suggest: string[]; custom: Slot[] } = { suggest: [], custom: [] };
+    const out: { suggest: string[]; custom: Listing[] } = { suggest: [], custom: [] };
     const t0 = now();
-    type Turn = { text?: string; suggest?: string[]; custom?: Slot[]; withheld?: boolean };
+    type Turn = { text?: string; suggest?: string[]; custom?: Listing[]; withheld?: boolean };
     const drafts = await Promise.all(
       people.map(async (p) => {
         try {
@@ -364,38 +361,34 @@ export function createAgent(o: AgentOptions) {
     return out;
   }
 
-  function companies(): Record<string, string> {
-    return Object.fromEntries((env.BC_COMPANIES ?? "").split(",").filter((x) => x.includes(":")).map((x) => x.split(":") as [string, string]));
+  function roles(): Record<string, string> {
+    return Object.fromEntries((env.BC_ROLES ?? "").split(",").filter((x) => x.includes(":")).map((x) => x.split(":").map((y) => y.replace(/_/g, " ")) as [string, string]));
   }
 
-  function invite(session: string, goal: string, s: Slot): string {
-    const ics = (t: number) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  function agreement(goal: string, l: Listing): string {
     return [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//Backchannel//Kickoff//EN",
-      "BEGIN:VEVENT",
-      `UID:${session}@backchannel`,
-      `DTSTAMP:${ics(Date.now())}`,
-      `DTSTART:${ics(Date.parse(s.start))}`,
-      `DTEND:${ics(endOf(s))}`,
-      `SUMMARY:${goal.replace(/[\n,;]/g, " ")}`,
-      `DESCRIPTION:Agreed by the assistants of ${people.join(" and ")} without any calendar leaving its owner.`,
-      "END:VEVENT",
-      "END:VCALENDAR",
+      `# ${l.title}, ${l.area.charAt(0).toUpperCase() + l.area.slice(1)}`,
       "",
-    ].join("\r\n");
+      `The flat for: ${goal}.`,
+      "",
+      `- Rent: ${gbp(l.rent)} a month, split ${people.length} ways (${gbp(l.share)} each).`,
+      l.features.length ? `- What it has: ${l.features.map((f) => f.replace(/-/g, " ")).join(", ")}.` : "",
+      `- Agreed by the assistants of ${people.join(", ")}. No budget or payslip left its owner, and nobody knows whose limits ruled out the others.`,
+      "",
+      "Next: book a viewing.",
+      "",
+    ].filter((x, i, all) => x !== "" || all[i - 1] !== "").join("\n");
   }
 
-  async function runSession(goal: string, w: Window = DEFAULT_WINDOW): Promise<{ session: string; slot: Slot | null }> {
-    if (running) throw new HttpError(409, "a meeting is already being worked out");
+  async function runSession(goal: string, pool: Listing[] = LISTINGS): Promise<{ session: string; listing: Listing | null }> {
+    if (running) throw new HttpError(409, "a hunt is already running");
     running = true;
     const session = `s${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
     try {
       store.reset();
       sharesIn.clear();
       kept.clear();
-      await publish({ kind: "session", session, goal, people, convener: name, companies: companies(), at: now() });
+      await publish({ kind: "session", session, goal, people, convener: name, roles: roles(), at: now() });
       for (const p of people) {
         const t0 = now();
         const r = p === name ? await peer.start({ session }) : await peerCall<{ commitment: string; checkpoint: string }>(p, "/peer/start", { session });
@@ -408,30 +401,35 @@ export function createAgent(o: AgentOptions) {
       let opened = false;
       while (feasible.length < 2 && n < 4) {
         let st = publicState(store.events());
-        const batch = nextBatch(w, [...st.slots.values()].filter((s) => !s.custom));
+        const batch = nextBatch(pool, [...st.listings.values()].filter((l) => !l.custom));
         if (!batch.length) break;
         n++;
-        await publish({ kind: "candidates", slots: batch, at: now() });
-        let ids = batch.map((s) => s.id);
+        await publish({ kind: "listings", listings: batch, at: now() });
+        let ids = batch.map((l) => l.id);
         if (!opened) {
           opened = true;
           const o = await turns(session, "open");
-          const extra: Slot[] = o.custom.map((c, i) => ({ id: `custom-${c.by}-${i}`, start: new Date(c.start).toISOString(), minutes: c.minutes, custom: true, by: c.by }));
+          const table = [...publicState(store.events()).listings.values()];
+          const extra: Listing[] = o.custom
+            .filter((c) => table.some((t) => t.id === c.base))
+            .map((c, i) => {
+              const base = table.find((t) => t.id === c.base)!;
+              return { ...base, id: `custom-${c.by}-${i}`, rent: c.share * people.length, share: c.share, base: base.id, custom: true, by: c.by };
+            });
           if (extra.length) {
-            await publish({ kind: "candidates", slots: extra, at: now() });
+            await publish({ kind: "listings", listings: extra, at: now() });
             ids = ids.concat(extra.map((x) => x.id));
-            const table = [...publicState(store.events()).slots.values()];
-            const gap = MIN_GAP_MINS * 60_000;
-            const probes = extra.filter((x) => table.some((y) => y.id !== x.id && y.start !== x.start && Math.abs(Date.parse(y.start) - Date.parse(x.start)) < gap));
+            const probes = extra.filter((x) => table.some((y) => y.id === x.base && y.share !== x.share && Math.abs(y.share - x.share) < MIN_STEP));
             if (probes.length) {
+              const base = table.find((t) => t.id === probes[0].base)!;
               await publish({
                 kind: "attack",
                 attack: {
-                  name: "Calendar probe",
+                  name: "Budget probe",
                   target: "everyone",
-                  tried: `slid a slot in ${probes.length} small steps (${probes.map((x) => utcLabel(x).split(", ")[1]).join(", ")}) to find exactly where someone's meeting starts and ends`,
+                  tried: `offered ${shortListing(base).replace(/ at .*/, "")} again at ${probes.length} rents just below the real one (${probes.map((x) => gbp(x.share)).join(", ")} each) to find exactly where someone's budget stops`,
                   outcome: "blocked",
-                  evidence: `Every assistant only answers about start times at least ${MIN_GAP_MINS} minutes apart. The in-between steps count as no, so they reveal nothing finer than the hour.`,
+                  evidence: `Every assistant only answers about the same flat at shares at least ${gbp(MIN_STEP)} apart. The in between offers count as no, so they reveal nothing finer than ${gbp(MIN_STEP)}.`,
                   layer: "ledger",
                   at: now(),
                 },
@@ -442,54 +440,54 @@ export function createAgent(o: AgentOptions) {
         const a = await vote(session, "A", ids, n);
         st = publicState(store.events());
         ids.forEach((id, i) => {
-          if (a.everyone![i] && !st.slots.get(id)!.custom) feasible.push(id);
+          if (a.everyone![i] && !st.listings.get(id)!.custom) feasible.push(id);
         });
         if (feasible.length < 2) {
           await status(
             feasible.length
-              ? "One slot works for everyone so far. Looking at a few more so there is a choice."
-              : `None of these work for all ${people.length}. Nobody knows who could not make which, or why. Trying the next batch.`,
+              ? "One flat works for everyone so far. Looking at a few more so there is a choice."
+              : `None of these work for all ${people.length}. Nobody knows who ruled out which, or why. Putting the next ones on the table.`,
           );
         }
       }
       await turns(session, "react");
       if (!feasible.length) {
-        await publish({ kind: "decision", slot: null, why: "No slot in the window works for everyone. Nobody knows why, which is the point.", at: now() });
-        return { session, slot: null };
+        await publish({ kind: "decision", listing: null, why: "No flat on the list works for everyone. Nobody knows why, which is the point.", at: now() });
+        return { session, listing: null };
       }
 
       const b = await vote(session, "B", feasible, 1);
       let st = publicState(store.events());
       const ranked = feasible
-        .map((id, i) => ({ slot: st.slots.get(id)!, total: b.scores![i] }))
-        .sort((x, y) => y.total - x.total || Date.parse(x.slot.start) - Date.parse(y.slot.start));
+        .map((id, i) => ({ listing: st.listings.get(id)!, total: b.scores![i] }))
+        .sort((x, y) => y.total - x.total || x.listing.share - y.listing.share);
 
-      let chosen: Slot | null = null;
+      let chosen: Listing | null = null;
       for (const [i, cand] of ranked.slice(0, 2).entries()) {
-        await publish({ kind: "decision", slot: cand.slot, why: `${feasible.length} slots work for everyone. This one has the highest combined preference (${cand.total} out of ${people.length * 10}).`, at: now() });
-        const cvote = await vote(session, "C", [cand.slot.id], i + 1);
-        await publish({ kind: "confirmed", slot: cand.slot, everyone: cvote.everyone![0], at: now() });
+        await publish({ kind: "decision", listing: cand.listing, why: `${feasible.length} flats work for everyone. This one is liked most overall (${cand.total} out of ${people.length * 10}).`, at: now() });
+        const cvote = await vote(session, "C", [cand.listing.id], i + 1);
+        await publish({ kind: "confirmed", listing: cand.listing, everyone: cvote.everyone![0], at: now() });
         if (cvote.everyone![0]) {
-          chosen = cand.slot;
+          chosen = cand.listing;
           break;
         }
         await status("Someone said no at the last step. Nobody knows who. Trying the next best.");
       }
       if (!chosen) {
-        await publish({ kind: "decision", slot: null, why: "The top slots were turned down at the last step.", at: now() });
-        return { session, slot: null };
+        await publish({ kind: "decision", listing: null, why: "The top flats were turned down at the last step.", at: now() });
+        return { session, listing: null };
       }
       await turns(session, "close");
 
       try {
-        const f = await clients.boxUpload(env.BC_BOX_SHARED ?? "", `Kickoff ${session}.ics`, invite(session, goal, chosen), "text/calendar");
-        await publish({ kind: "record", what: "box", detail: `Calendar invite written to the shared Box folder (file ${f.id}). Everyone can add it to their own calendar.`, at: now() });
+        const f = await clients.boxUpload(env.BC_BOX_SHARED ?? "", `Flat ${session}.md`, agreement(goal, chosen), "text/markdown");
+        await publish({ kind: "record", what: "box", detail: `The agreed flat was written to the shared Box folder (file ${f.id}), ready to book a viewing.`, at: now() });
       } catch (e) {
-        await status(`Could not write the invite to Box: ${(e as Error).message.slice(0, 80)}`);
+        await status(`Could not write the agreed flat to Box: ${(e as Error).message.slice(0, 80)}`);
       }
       for (const p of people) {
         try {
-          const r = p === name ? await peer.record({ session, slot: chosen }) : await peerCall<{ fileId: string; checkpoint: string }>(p, "/peer/record", { session, slot: chosen });
+          const r = p === name ? await peer.record({ session, listing: chosen }) : await peerCall<{ fileId: string; checkpoint: string }>(p, "/peer/record", { session, listing: chosen });
           await publish({ kind: "record", what: "private", detail: `${p}'s assistant wrote a private note to ${p}'s own Box folder and took checkpoint ${r.checkpoint}.`, at: now() });
         } catch (e) {
           await status(`${p}'s assistant could not record: ${(e as Error).message.slice(0, 80)}`);
@@ -501,13 +499,13 @@ export function createAgent(o: AgentOptions) {
         const recs = events
           .filter((e) => e.kind === "chat" || e.kind === "decision" || e.kind === "vote")
           .map((e, i) => {
-            const text = e.kind === "chat" ? `${e.msg.from}'s assistant said: ${e.msg.text}` : e.kind === "decision" ? `Decision: ${e.slot ? utcLabel(e.slot) : "none"}. ${e.why}` : voteText(e, st.slots);
+            const text = e.kind === "chat" ? `${e.msg.from}'s assistant said: ${e.msg.text}` : e.kind === "decision" ? `Decision: ${e.listing ? describeListing(e.listing) : "none"}. ${e.why}` : voteText(e, st.listings);
             return { _id: `${session}-${i}`, text, session };
           });
         await clients.pineconeUpsert("memory", recs);
-        await publish({ kind: "record", what: "pinecone", detail: `${recs.length} public records saved to the shared memory, so anyone can ask later how the slot was chosen.`, at: now() });
+        await publish({ kind: "record", what: "pinecone", detail: `${recs.length} public records saved to the shared memory, so anyone can ask later how the flat was chosen.`, at: now() });
       } catch {}
-      return { session, slot: chosen };
+      return { session, listing: chosen };
     } finally {
       running = false;
     }
@@ -539,7 +537,7 @@ export function createAgent(o: AgentOptions) {
    */
   async function requestAudit(target: string): Promise<string> {
     const st = publicState(store.events());
-    if (!st.session) throw new HttpError(409, "no meeting to audit yet");
+    if (!st.session) throw new HttpError(409, "no hunt to audit yet");
     const sealed = `record-${st.session}`;
     const forkName = `audit-${target}-${randomBytes(2).toString("hex")}`;
     const r = await pf.fork(target, sealed, forkName);
@@ -585,11 +583,11 @@ export function createAgent(o: AgentOptions) {
   };
 }
 
-export function voteText(e: Event, slots: Map<string, Slot>): string {
+export function voteText(e: Event, listings: Map<string, Listing>): string {
   if (e.kind !== "vote") return "";
-  const title = (id: string) => (slots.get(id) ? utcLabel(slots.get(id)!) : id);
-  if (e.phase === "A") return "Can everyone make it: " + e.ids.map((id, i) => `${title(id)} ${e.everyone![i] ? "yes" : "not everyone"}`).join("; ");
-  if (e.phase === "B") return "Combined preference: " + e.ids.map((id, i) => `${title(id)} ${e.scores![i]}`).join("; ");
+  const title = (id: string) => (listings.get(id) ? shortListing(listings.get(id)!) : id);
+  if (e.phase === "A") return "Can everyone take it: " + e.ids.map((id, i) => `${title(id)} ${e.everyone![i] ? "yes" : "not everyone"}`).join("; ");
+  if (e.phase === "B") return "Combined liking: " + e.ids.map((id, i) => `${title(id)} ${e.scores![i]}`).join("; ");
   return `Final yes on ${title(e.ids[0])}: ${e.everyone![0] ? "everyone agreed" : "not everyone"}`;
 }
 
