@@ -46,7 +46,7 @@ Turn on "make my assistant lie in one answer" instead, and an audit of that assi
 | Sprites feature | Where |
 | --- | --- |
 | One Sprite per person | Each assistant, its vault, its payslip and its budget |
-| Services | `http` (public: the shared board and the owner page) and `peer` (assistant to assistant) |
+| Services | `http` (public: the home page, the shared board and the owner page) and `peer` (assistant to assistant) |
 | Service grants | Assistants may reach each other's `peer` service, nothing else |
 | Checkpoints and restore | Seal at the start, record at the end, audits, and "go back to an earlier point" on the owner page |
 | `sprite-env` | Each assistant checkpoints and restores its own Sprite, with no Sprites token inside |
@@ -81,7 +81,13 @@ npm run dev
 
 This starts a small local stand in for the Sprites platform (`src/sim/fabric.ts`) and three assistants with their payslips already in their Box folders. It enforces the same rules the real platform does: grants, egress, connector policies, checkpoints, restores, and the 3 Sprite limit. Box, Pinecone and Deepgram are local stand ins. If Ollama is running with `llama3.2:3b`, the talkers use it. Otherwise they use a scripted model.
 
-Open the shared board and the owner pages from the links it prints. Start the hunt from Ada's page.
+Open the links it prints. Each assistant serves three pages:
+
+- `/` is the home page: what Backchannel does, with rooms you can turn and a private room where you can try to send the payslip to the table and watch the guard stop it.
+- `/window` is the shared board everyone can see: the flats, which ones are not for all of us (without saying whose no), the talk at the table, the result, and what the nosy assistant tried.
+- `/owner?key=...` is that person's private page: their payslip, their rules, what their assistant did for them, and after the hunt a private note on why the chosen flat works for them.
+
+Start the hunt from Ada's page.
 
 With the demo flatmates, none of the first four flats works for all three (two are too dear for everyone, Croydon is out for Bola, the lower ground flat is out for Ada). The second batch finds three: Walthamstow, Peckham and Tottenham. Walthamstow is liked most overall (garden, quiet, near the tube) at £690 each. Nobody ever says who ruled out what.
 
@@ -126,7 +132,7 @@ Not yet checked against the live platform: a Sprite restoring its own checkpoint
 src/shared/   field maths, secret sharing, commitments, flat listings
 src/agent/    server, protocol, talker, keeper (judge, ledger, guard), parser, vault, audit, nosy mode
 src/sim/      the local Sprites stand in and the demo setup
-src/web/      the shared board (the flats) and the private owner page
+src/web/      the home page, the shared board and the private owner page
 deploy/       sprites.sh
 docs/         PRD.md and PLAN.md
 test/         node:test suites
