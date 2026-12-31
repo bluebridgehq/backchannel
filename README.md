@@ -139,7 +139,7 @@ The owner page reads your payslip, keeps every line private, and if you give no 
 npm test
 ```
 
-64 tests. The end to end suite starts the whole local platform and checks, among other things, that:
+71 tests. The end to end suite starts the whole local platform and checks, among other things, that:
 
 * the chosen flat really fits all three budgets and dealbreakers, and the shared Box file names it
 * no employer, debt, pay figure or budget appears anywhere in public, and none ever reached the talker's prompts
