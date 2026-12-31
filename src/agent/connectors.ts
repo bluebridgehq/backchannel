@@ -52,7 +52,8 @@ export function makeClients(pf: Platform, env = process.env) {
     return data.choices[0]?.message?.content ?? "";
   }
 
-  async function chat(messages: Msg[], opts: { json?: boolean; temperature?: number; maxTokens?: number } = {}): Promise<string> {
+  // usable: a reply that fails it counts as empty, so the backup gets a turn.
+  async function chat(messages: Msg[], opts: { json?: boolean; temperature?: number; maxTokens?: number; usable?: (text: string) => boolean } = {}): Promise<string> {
     const maxTokens = opts.maxTokens ?? 220;
     const body = (m: { model: string; fallback?: string; reasoning?: string }) => {
       const b: Record<string, unknown> = { model: m.model, messages, temperature: opts.temperature ?? 0.7, max_tokens: maxTokens };
@@ -65,7 +66,7 @@ export function makeClients(pf: Platform, env = process.env) {
     };
     try {
       const text = await ask(c.providers.llm, c.ids.llm, c.llmPath, body(c));
-      if (!text.trim() && c.backup) throw new Error("model gave an empty reply");
+      if ((!text.trim() || (opts.usable && !opts.usable(text))) && c.backup) throw new Error("model gave an empty reply");
       return text;
     } catch (e) {
       if (!c.backup) throw e;

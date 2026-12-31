@@ -34,3 +34,22 @@ test("each assistant is told how its owner wants it to talk", () => {
   assert.match(sys, /How you talk: Calm and brief, a little dry/);
   assert.match(buildPrompt(ctx, "open")[0].content, /How you talk: plain and friendly/);
 });
+
+test("a reply with no usable text goes to the backup model", async () => {
+  const { makeClients } = await import("../src/agent/connectors.ts");
+  const asked: string[] = [];
+  const reply = (content: string) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+  const pf = { gateway: async (_p: string, conn: string) => (asked.push(conn), reply(conn === "first" ? '{"text":"","suggest":[]}' : '{"text":"The garden flat, then?","suggest":[]}')) };
+  const env = { BC_CONN_LLM: "first", BC_LLM_MODEL: "m1", BC_CONN_LLM_BACKUP: "second", BC_LLM_BACKUP_MODEL: "m2" };
+  const { chat } = makeClients(pf as never, env);
+  const r = await talk(ctx, "open", chat);
+  assert.deepEqual(asked, ["first", "second"]);
+  assert.equal(r.text, "The garden flat, then?");
+});
+
+test("when no model gives a usable line, the three assistants still say different things", async () => {
+  const lines = new Set<string>();
+  for (const me of ctx.people) lines.add((await talk({ ...ctx, me }, "react", async () => "{}")).text);
+  assert.equal(lines.size, 3);
+  assert.doesNotMatch([...lines].join(" "), /text\s*:/);
+});

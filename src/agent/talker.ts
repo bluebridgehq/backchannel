@@ -6,7 +6,7 @@ import type { PublicContext } from "../shared/types.ts";
 import type { Msg } from "./connectors.ts";
 import { useCase } from "../shared/usecases.ts";
 
-export type ChatCall = (m: Msg[], o?: { json?: boolean; temperature?: number; maxTokens?: number }) => Promise<string>;
+export type ChatCall = (m: Msg[], o?: { json?: boolean; temperature?: number; maxTokens?: number; usable?: (text: string) => boolean }) => Promise<string>;
 
 export function buildPrompt(ctx: PublicContext, phase: "open" | "react" | "close"): Msg[] {
   const u = useCase(ctx.kind);
@@ -40,14 +40,14 @@ export function buildPrompt(ctx: PublicContext, phase: "open" | "react" | "close
   ];
 }
 
-export async function talk(ctx: PublicContext, phase: "open" | "react" | "close", chat: ChatCall): Promise<{ text: string; suggest: string[] }> {
-  let raw: string;
-  try {
-    raw = await chat(buildPrompt(ctx, phase), { json: true, temperature: 0.8, maxTokens: 140 });
-  } catch {
-    return { text: { open: "Happy to find a place that works for all of us.", react: "Good, let's see what the vote says.", close: "Lovely, let's go for it." }[phase], suggest: [] };
-  }
-  const ids = new Set(ctx.candidates.map((c) => c.id));
+// Said when no model gives a usable line. One per person, so three assistants never echo each other.
+const PLAIN = {
+  open: ["Happy to find something that works for all of us.", "Hello! Looking forward to choosing this together.", "Ready when you are. Let's see what fits everyone."],
+  react: ["Good, let's see what the vote says.", "Fine by me. The vote will tell us.", "Noted. On to the next count."],
+  close: ["Lovely, let's go for it.", "Wonderful, that's settled then.", "Agreed. Three out of three."],
+};
+
+function readLine(raw: string, ids: Set<string>): { text: string; suggest: string[] } | null {
   try {
     const m = raw.match(/\{[\s\S]*\}/);
     const parsed = JSON.parse(m ? m[0] : raw) as { text?: unknown; suggest?: unknown };
@@ -55,5 +55,17 @@ export async function talk(ctx: PublicContext, phase: "open" | "react" | "close"
     const suggest = Array.isArray(parsed.suggest) ? parsed.suggest.filter((s): s is string => typeof s === "string" && ids.has(s)).slice(0, 2) : [];
     if (text) return { text: text.slice(0, 280), suggest };
   } catch {}
-  return { text: raw.replace(/[{}"]/g, "").trim().slice(0, 200) || "Happy with whatever works for all of us.", suggest: [] };
+  const loose = raw.replace(/[{}"]/g, "").trim();
+  return loose && !/^\s*text\s*:/.test(loose) ? { text: loose.slice(0, 200), suggest: [] } : null;
+}
+
+export async function talk(ctx: PublicContext, phase: "open" | "react" | "close", chat: ChatCall): Promise<{ text: string; suggest: string[] }> {
+  const ids = new Set(ctx.candidates.map((c) => c.id));
+  const plain = { text: PLAIN[phase][Math.max(0, ctx.people.indexOf(ctx.me)) % 3], suggest: [] };
+  try {
+    const raw = await chat(buildPrompt(ctx, phase), { json: true, temperature: 0.8, maxTokens: 140, usable: (t) => readLine(t, ids) !== null });
+    return readLine(raw, ids) ?? plain;
+  } catch {
+    return plain;
+  }
 }
