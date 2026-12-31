@@ -126,7 +126,7 @@ The owner page reads your payslip, keeps every line private, and if you give no 
 npm test
 ```
 
-63 tests. The end to end suite starts the whole local platform and checks, among other things, that:
+64 tests. The end to end suite starts the whole local platform and checks, among other things, that:
 
 * the chosen flat really fits all three budgets and dealbreakers, and the shared Box file names it
 * no employer, debt, pay figure or budget appears anywhere in public, and none ever reached the talker's prompts
@@ -141,6 +141,8 @@ npm test
 `deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl and `fly auth login`. It packs the app into a tarball (the repo is private), pushes it to each Sprite, registers two services per assistant, grants only `peer` between them, denies all egress, and adds a daily wake.
 
 Connectors are created in the Fly dashboard so keys never pass through the script.
+
+Each assistant's vault starts empty on a new Sprite, so the script then gives it the demo group's rules for all three decisions (`scripts/seed-demo.ts`, run on that person's own Sprite through its owner page API). Rules an owner has already set are kept. `SEED=force` resets them to the demo rules, `SEED=no` leaves the vaults empty for real owners to fill in, and `SEED=force deploy/update.sh --run` resets them later, for example before recording a demo.
 
 The model is any OpenAI compatible chat endpoint, reached through a Custom API connector with your key and Bearer auth. Set `LLM_MODEL` when deploying, and `LLM_PATH` if the chat path is not `/v1/chat/completions`. A second model can be added as a backup (`CONN_LLM_BACKUP` and `LLM_BACKUP_MODEL`, plus `LLM_BACKUP_PATH` if needed), for example a free OpenRouter model as the backup (`LLM_BACKUP_FALLBACK` and `LLM_BACKUP_REASONING` set the same options for the backup). Every model call goes to the first model, and if that one errors, gives an empty reply or takes more than 30 seconds, the same request goes to the backup. `LLM_REASONING=low` turns a thinking model's thinking down so its short replies are not cut off. Check an endpoint before deploying with `LLM_URL=... LLM_MODEL=... LLM_KEY=... npm run llm-check`: it sends one real turn and runs the guard on the reply.
 
