@@ -4,3 +4,4 @@ node_modules/
 *.log
 deploy/.owner-keys
 video/
+deploy/.peer-keys

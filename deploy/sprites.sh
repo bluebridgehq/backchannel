@@ -55,6 +55,10 @@ for p in "${PEOPLE[@]}"; do
 done
 
 say "2. Install the app, check Node, and register the two services"
+# Each assistant signs what it sends to the others, so none can post in another's name.
+PEER_KEYS=deploy/.peer-keys
+[[ $RUN == 1 ]] && node --experimental-strip-types scripts/peer-keys.ts "$PEER_KEYS" "${PEOPLE[@]}"
+pubs=$(node --experimental-strip-types scripts/peer-keys.ts "$PEER_KEYS" --pubs 2>/dev/null || true)
 for p in "${PEOPLE[@]}"; do
   key=$(grep -s "^$p=" "$KEYS" | cut -d= -f2 || true)
   if [[ -z $key ]]; then
@@ -69,6 +73,8 @@ for p in "${PEOPLE[@]}"; do
   envs+=" --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
   envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
   envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"
+  secret=$(node --experimental-strip-types scripts/peer-keys.ts "$PEER_KEYS" --secret "$p" 2>/dev/null || true)
+  [[ -n $secret ]] && envs+=" --env BC_PEER_SECRET=$secret --env BC_PEER_PUBS=$pubs"
   # One assistant watches the shared folder for idea files, so two never start the same idea.
   if [[ $p == "${PEOPLE[0]}" ]]; then envs+=" --env BC_WATCH_BOX=1"; fi
   if [[ $p == chidi ]]; then envs+=" --env BC_ATTACK_TARGET=ada --env BC_ATTACK_BOX_CONN=\${CONN_BOX_ada:-} --env BC_ATTACK_BOX_FOLDER=\${BOX_FOLDER_ada:-}"; fi
