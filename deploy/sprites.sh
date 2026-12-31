@@ -67,6 +67,8 @@ for p in "${PEOPLE[@]}"; do
   envs+=" --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
   envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
   envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"
+  # One assistant watches the shared folder for idea files, so two never start the same idea.
+  if [[ $p == "${PEOPLE[0]}" ]]; then envs+=" --env BC_WATCH_BOX=1"; fi
   if [[ $p == chidi ]]; then envs+=" --env BC_ATTACK_TARGET=ada --env BC_ATTACK_BOX_CONN=\${CONN_BOX_ada:-} --env BC_ATTACK_BOX_FOLDER=\${BOX_FOLDER_ada:-}"; fi
   do_ "fly sprites file push -o $ORG -s $p /tmp/backchannel.tar.gz /tmp/backchannel.tar.gz"
   do_ "fly sprites exec -o $ORG -s $p -- sh -lc 'mkdir -p /home/sprite/app && tar -xzf /tmp/backchannel.tar.gz -C /home/sprite/app && node --version'"
