@@ -16,6 +16,7 @@ import type { Platform } from "./platform.ts";
 import type { Clients } from "./connectors.ts";
 
 type Phase = "A" | "B" | "C";
+export const LOG_FILE = "Backchannel decisions.md";
 const now = () => Date.now();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -397,7 +398,19 @@ export function createAgent(o: AgentOptions) {
     ].filter((x, i, all) => x !== "" || all[i - 1] !== "").join("\n");
   }
 
-  async function runSession(goal: string, k: Kind = "flat", pool?: Listing[]): Promise<{ session: string; listing: Listing | null }> {
+  /** One file in the shared folder holds every decision. Each one is a new version of it, so Box keeps the history. */
+  async function addToLog(u: ReturnType<typeof useCase>, chosen: Listing, goal: string): Promise<number> {
+    const folder = env.BC_BOX_SHARED ?? "";
+    const entry = `## ${new Date().toISOString().slice(0, 10)}, ${u.title}\n\n${u.describe(chosen)}\n\n${goal}. Agreed by ${people.join(", ")}.\n`;
+    const head = "# Backchannel decisions\n\nNewest first. Every earlier version of this file is kept in Box's version history.\n\n";
+    const f = (await clients.boxList(folder)).find((x) => x.name === LOG_FILE);
+    if (!f) return clients.boxVersionCount((await clients.boxUpload(folder, LOG_FILE, head + entry)).id);
+    const old = (await clients.boxRead(f.id)).replace(head, "");
+    await clients.boxNewVersion(f.id, LOG_FILE, `${head}${entry}\n${old}`);
+    return clients.boxVersionCount(f.id);
+  }
+
+  async function runSession(goal: string, k: Kind = "flat", pool?: Listing[], why?: string): Promise<{ session: string; listing: Listing | null }> {
     if (running) throw new HttpError(409, "a decision is already running");
     const u = useCase(k);
     pool ??= u.options;
@@ -409,6 +422,7 @@ export function createAgent(o: AgentOptions) {
       sharesIn.clear();
       kept.clear();
       await publish({ kind: "session", session, usecase: k, goal, people, convener: name, roles: roles(), at: now() });
+      if (why) await status(why);
       for (const p of people) {
         const t0 = now();
         const r = p === name ? await peer.start({ session }) : await peerCall<{ commitment: string; checkpoint: string; voice?: string }>(p, "/peer/start", { session });
@@ -504,6 +518,12 @@ export function createAgent(o: AgentOptions) {
         await publish({ kind: "record", what: "box", detail: `The agreed ${u.noun} was written to the shared Box folder (file ${f.id}). ${u.next}`, at: now() });
       } catch (e) {
         await status(`Could not write the agreed ${u.noun} to Box: ${(e as Error).message.slice(0, 80)}`);
+      }
+      try {
+        const versions = await addToLog(u, chosen, goal);
+        await publish({ kind: "record", what: "box-log", detail: `Added to the decision log in the shared Box folder, which now has ${versions} version${versions === 1 ? "" : "s"}. Box keeps every earlier one, so the group can look back at each decision.`, at: now() });
+      } catch (e) {
+        await status(`Could not add to the decision log in Box: ${(e as Error).message.slice(0, 80)}`);
       }
       for (const p of people) {
         try {

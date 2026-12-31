@@ -90,8 +90,11 @@ test("talker cannot import the vault", () => {
 
 test("Box got the agreed flat and one private note per person, Pinecone got the memory", async () => {
   const box = (await (await fetch(`${fabric.url}/fabric/box`)).json()) as { folder: string; name: string; content: string }[];
-  const shared = box.filter((f) => f.folder === "f_shared");
+  const shared = box.filter((f) => f.folder === "f_shared" && f.name !== "Backchannel decisions.md");
   assert.equal(shared.length, 1);
+  const log = box.find((f) => f.folder === "f_shared" && f.name === "Backchannel decisions.md");
+  assert.ok(log && /Walthamstow/.test(log.content), "the decision log in Box has the flat");
+  for (const re of SECRET_PATTERNS) assert.ok(!re.test(log!.content));
   assert.match(shared[0].content, /Walthamstow/);
   assert.match(shared[0].content, /£690 each/);
   for (const re of SECRET_PATTERNS) assert.ok(!re.test(shared[0].content));

@@ -5,7 +5,7 @@
  * prompts sent to the model. If they do, the record says nothing about the secrets beyond those
  * answers. Only fresh random values differ (session ids, salted seals, random vote shares, times).
  */
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startFabric, type Fabric } from "./fabric.ts";
@@ -87,7 +87,8 @@ function normalize(ev: Event[], prompts: string[], sharedBox: string[]): string 
     .replaceAll(session, "S")
     .replace(/\d+(\.\d+)?s\b/g, "Ns")
     .replace(/file [^)\s]+\)/g, "file F)")
-    .replace(/checkpoint [\w-]+/g, "checkpoint C");
+    .replace(/checkpoint [\w-]+/g, "checkpoint C")
+    .replace(/now has \d+ versions?/g, "now has N versions");
 }
 
 function firstDiff(a: string, b: string): string {
@@ -98,48 +99,59 @@ function firstDiff(a: string, b: string): string {
 
 export async function sameRecord(o: { kinds: Kind[]; pairs: number; port: number; seedNo?: number; onPair?: (r: PairResult) => void }): Promise<PairResult[]> {
   const prompts: string[] = [];
-  const fabric: Fabric = await startFabric(
-    demoOptions(mkdtempSync(join(tmpdir(), "bc-same-")), {
-      port: o.port,
-      quiet: true,
-      chat: async (req) => {
-        prompts.push(req.messages.map((m) => `${m.role}: ${m.content}`).join("\n"));
-        return scriptedChat(req);
-      },
-    }),
-  );
-  const post = (p: string, route: string, body: unknown) =>
-    fetch(`${fabric.agentUrl(p)}/owner/api/${route}?key=${ownerKey(p)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  try {
+  // A fresh stand in every few pairs, deleted after, so thousands of runs never pile up on disk.
+  let dir = "";
+  let fabric: Fabric | null = null;
+  const fresh = async () => {
+    if (fabric) await fabric.close();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = mkdtempSync(join(tmpdir(), "bc-same-"));
+    fabric = await startFabric(
+      demoOptions(dir, {
+        port: o.port,
+        quiet: true,
+        chat: async (req) => {
+          prompts.push(req.messages.map((m) => `${m.role}: ${m.content}`).join("\n"));
+          return scriptedChat(req);
+        },
+      }),
+    );
     await seed(fabric.agentUrl);
-    const run = async (k: Kind, group: Record<string, Constraints>) => {
-      for (const p of PEOPLE) {
-        const r = await post(p, "confirm", { kind: k, constraints: group[p] });
-        if (!r.ok) throw new Error(`confirm ${p}: ${await r.text()}`);
+    return fabric;
+  };
+  const post = (f: Fabric, p: string, route: string, body: unknown) =>
+    fetch(`${f.agentUrl(p)}/owner/api/${route}?key=${ownerKey(p)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const run = async (f: Fabric, k: Kind, group: Record<string, Constraints>) => {
+    for (const p of PEOPLE) {
+      const r = await post(f, p, "confirm", { kind: k, constraints: group[p] });
+      if (!r.ok) throw new Error(`confirm ${p}: ${await r.text()}`);
+    }
+    prompts.length = 0;
+    const s = await post(f, "ada", "start", { kind: k });
+    if (s.status !== 202) throw new Error(`start: ${await s.text()}`);
+    for (let i = 0; i < 400; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      const st = await (await fetch(`${f.agentUrl("ada")}/window/state`)).json();
+      const ev: Event[] = st.events;
+      const done = ev.some((e) => e.kind === "record" && e.what === "pinecone") || ev.some((e) => e.kind === "decision" && e.listing === null);
+      if (done && !st.running) {
+        const session = ev.find((e) => e.kind === "session")?.session ?? "";
+        const box = ((await (await fetch(`${f.url}/fabric/box`)).json()) as { folder: string; name: string; content: string }[])
+          .filter((x) => x.folder === "f_shared" && x.name.includes(session))
+          .map((x) => `${x.name}\n${x.content}`);
+        return normalize(ev, [...prompts].sort(), box);
       }
-      prompts.length = 0;
-      const s = await post("ada", "start", { kind: k });
-      if (s.status !== 202) throw new Error(`start: ${await s.text()}`);
-      for (let i = 0; i < 400; i++) {
-        await new Promise((r) => setTimeout(r, 50));
-        const st = await (await fetch(`${fabric.agentUrl("ada")}/window/state`)).json();
-        const ev: Event[] = st.events;
-        const done = ev.some((e) => e.kind === "record" && e.what === "pinecone") || ev.some((e) => e.kind === "decision" && e.listing === null);
-        if (done && !st.running) {
-          const session = ev.find((e) => e.kind === "session")?.session ?? "";
-          const box = ((await (await fetch(`${fabric.url}/fabric/box`)).json()) as { folder: string; name: string; content: string }[])
-            .filter((f) => f.folder === "f_shared" && f.name.includes(session))
-            .map((f) => `${f.name}\n${f.content}`);
-          return normalize(ev, [...prompts].sort(), box);
-        }
-      }
-      throw new Error(`${k} run did not finish`);
-    };
+    }
+    throw new Error(`${k} run did not finish`);
+  };
+  try {
     const results: PairResult[] = [];
+    let n = 0;
     for (const k of o.kinds) {
       for (const [a, b] of findPairs(k, o.pairs, o.seedNo ?? 1)) {
-        const ra = await run(k, a);
-        const rb = await run(k, b);
+        const f = n++ % 20 === 0 || !fabric ? await fresh() : fabric!;
+        const ra = await run(f, k, a);
+        const rb = await run(f, k, b);
         const res: PairResult = {
           kind: k,
           table: tableOf(k, a),
@@ -154,6 +166,7 @@ export async function sameRecord(o: { kinds: Kind[]; pairs: number; port: number
     }
     return results;
   } finally {
-    await fabric.close();
+    if (fabric) await (fabric as Fabric).close();
+    if (dir) rmSync(dir, { recursive: true, force: true });
   }
 }
