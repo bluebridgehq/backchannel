@@ -189,6 +189,8 @@
                 <div>
                   <label class="lbl" for="persona">How it should come across</label>
                   <input class="field" id="persona" type="text" placeholder="Tidy, keen on a calm flat">
+                  <label class="lbl" for="voice" style="margin-top:12px">How it should talk</label>
+                  <input class="field" id="voice" type="text" placeholder="Calm and brief, a little dry">
                   <span class="hint">Shown to the others. Keep anything private out of it.</span>
                 </div>
               </div>
@@ -327,7 +329,7 @@ function render() {
   document.title = `${cap(s.name)}'s private page: Backchannel`;
   $("lede").textContent = `Only you can see this page. Your budget, your payslip and your reasons stay on your own Sprite. Your assistant finds a flat with ${list(others)} without repeating any of it.`;
 
-  if (!filled) { fillSheet(c ?? BLANK); $("persona").value = s.persona ?? ""; filled = true; }
+  if (!filled) { fillSheet(c ?? BLANK); $("persona").value = s.persona ?? ""; $("voice").value = s.voice ?? ""; filled = true; }
   if (!editing) { lines = [...(c?.money ?? [])]; drawSlip(); }
   $("current").innerHTML = "";
   const p = document.createElement("p");
@@ -477,7 +479,7 @@ $("sheet").onsubmit = async (ev) => {
     secretWords: $("secret").value.split(",").map((x) => x.trim()).filter(Boolean),
   };
   try {
-    await api("confirm", { constraints: c, persona: $("persona").value.trim() });
+    await api("confirm", { constraints: c, persona: $("persona").value.trim(), voice: $("voice").value.trim() });
     editing = false;
     $("via").textContent = "Saved. Your assistant has it.";
     $("slipMsg").textContent = "";

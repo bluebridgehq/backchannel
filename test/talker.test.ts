@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { talk } from "../src/agent/talker.ts";
+import { buildPrompt, talk } from "../src/agent/talker.ts";
 import type { PublicContext } from "../src/shared/types.ts";
 
 const ctx: PublicContext = {
@@ -27,4 +27,10 @@ test("only listing ids on the table are kept as suggestions", async () => {
   const r = await talk(ctx, "react", async () => '{"text":"The Walthamstow garden looks lovely.","suggest":["walthamstow-maisonette","shoreditch-top"]}');
   assert.equal(r.text, "The Walthamstow garden looks lovely.");
   assert.deepEqual(r.suggest, ["walthamstow-maisonette"]);
+});
+
+test("each assistant is told how its owner wants it to talk", () => {
+  const sys = buildPrompt({ ...ctx, voice: "Calm and brief, a little dry" }, "open")[0].content;
+  assert.match(sys, /How you talk: Calm and brief, a little dry/);
+  assert.match(buildPrompt(ctx, "open")[0].content, /How you talk: plain and friendly/);
 });

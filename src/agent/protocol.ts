@@ -78,12 +78,19 @@ export function createAgent(o: AgentOptions) {
     return check(v.constraints, v.persona).ok ? v.persona : "";
   }
 
+  function safeVoice(): string {
+    const v = vault.get();
+    if (!v.voice || !v.constraints) return "";
+    return check(v.constraints, v.voice).ok ? v.voice : "";
+  }
+
   function publicContext(): PublicContext {
     const events = store.events();
     const st = publicState(events);
     return {
       me: name,
       persona: safePersona(),
+      voice: safeVoice(),
       goal: st.goal,
       people: st.people,
       transcript: events.filter((e) => e.kind === "chat").map((e) => (e.kind === "chat" ? { from: e.msg.from, text: e.msg.text } : { from: "", text: "" })),

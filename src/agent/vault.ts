@@ -13,6 +13,7 @@ export type VaultData = {
   salt: string;
   constraints: Constraints | null;
   persona: string;
+  voice?: string;
   approve: "auto" | "ask";
   pendingApproval?: { session: string; planId: string; answer?: boolean };
   schedule?: { goal: string; at: number };

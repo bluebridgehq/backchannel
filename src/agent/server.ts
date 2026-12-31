@@ -181,6 +181,7 @@ const httpServer = createServer(async (req, res) => {
           people,
           constraints: v.constraints,
           persona: v.persona,
+          voice: v.voice ?? "",
           personaUsable: !v.persona || !v.constraints || check(v.constraints, v.persona).ok,
           approve: v.approve,
           pending: v.pendingApproval ? { ...v.pendingApproval, planId: titleOf(v.pendingApproval.planId) } : null,
@@ -223,10 +224,10 @@ const httpServer = createServer(async (req, res) => {
         return send(res, 200, { transcript: text, ...r });
       }
       if (route === "confirm" && req.method === "POST") {
-        const b = await body<{ constraints: Constraints; persona?: string }>(req);
+        const b = await body<{ constraints: Constraints; persona?: string; voice?: string }>(req);
         if (publicState(store.events()).session && agent.isRunning()) return send(res, 409, { error: "sealed until this hunt is over" });
         if (pf.kind === "local" && v.constraints) await pf.checkpoint(`before-edit-${Date.now().toString(36)}`).catch(() => undefined);
-        vault.update({ constraints: b.constraints, persona: b.persona ?? v.persona });
+        vault.update({ constraints: b.constraints, persona: b.persona ?? v.persona, voice: b.voice ?? v.voice });
         const c = b.constraints;
         vault.note(`You told your assistant: at most ${gbp(c.maxShare)} a month${c.dealbreakers.length ? ", never " + c.dealbreakers.join(", ") : ""}, ${c.money.length} payslip lines kept private, at most ${c.maxAnswers} answers per hunt.`);
         return send(res, 200, { ok: true });

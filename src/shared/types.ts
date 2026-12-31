@@ -34,6 +34,8 @@ export type Listing = {
 export type PublicContext = {
   me: string;
   persona: string;
+  /** How the owner wants their assistant to sound. */
+  voice?: string;
   goal: string;
   people: string[];
   transcript: { from: string; text: string }[];
