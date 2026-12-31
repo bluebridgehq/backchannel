@@ -46,8 +46,7 @@ export function numbersIn(text: string): number[] {
   return out;
 }
 
-const DAYWORDS = ["mon", "monday", "tue", "tues", "tuesday", "wed", "wednesday", "thu", "thur", "thurs", "thursday", "fri", "friday", "sat", "saturday", "sun", "sunday", "today", "tomorrow", "morning", "afternoon", "evening", "week", "jan", "january"];
-const AVAILABILITY = /\b(free|busy|available|unavailable|booked|blocked|can'?t|cannot|won'?t|tied up|away|travel(?:ling|ing)?|on leave|appointment|clash(?:es)?|conflict)\b/;
+const MONEYTALK = /\b(budget|afford|affordable|stretch|max(?:imum)?|limit|ceiling|salary|salaries|earn(?:s|ing)?|paid|payslip|take home|income|overdraft|loan|debt|savings|broke|skint|tight)\b/;
 
 /** Check an outgoing message against the owner's secrets. Runs on every message before it leaves. */
 export function check(c: Constraints, text: string): Verdict {
@@ -57,13 +56,9 @@ export function check(c: Constraints, text: string): Verdict {
     const re = new RegExp(`\\b${w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`);
     if (w.trim() && re.test(lower)) reasons.push(`secret word "${w}"`);
   }
-  const words = lower.split(/[^a-z]+/);
-  const mentionsWhen = DAYWORDS.some((d) => words.includes(d)) || /\b\d{1,2}(:\d{2})?\s*(am|pm)\b|\b\d{1,2}:\d{2}\b/.test(lower);
-  if (mentionsWhen && AVAILABILITY.test(lower)) reasons.push("talks about when the owner is free or busy");
-  for (const b of c.busy) {
-    for (const w of b.what.toLowerCase().split(/[^a-z]+/).filter((x) => x.length >= 5)) {
-      if (words.includes(w)) reasons.push(`word from a private calendar entry ("${w}")`);
-    }
-  }
+  const nums = numbersIn(text);
+  const near = (x: number, y: number) => y > 0 && Math.abs(x - y) <= y * 0.05;
+  if (MONEYTALK.test(lower) && nums.some((n) => near(n, c.maxShare))) reasons.push("talks about the owner's budget");
+  for (const m of c.money) if (m.amount && nums.some((n) => near(n, Math.abs(m.amount)))) reasons.push(`an amount from the owner's money ("${m.what}")`);
   return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };
 }
