@@ -110,3 +110,16 @@ test("a busy first model is asked again after a short wait before the backup is 
   assert.deepEqual(asked, ["first", "first"]);
   assert.equal(r.text, "From first.");
 });
+
+test("an option id written in a chat line is swapped for its plain name", async () => {
+  const two: PublicContext = {
+    ...ctx,
+    candidates: [
+      { id: "peckham-bakery", what: "Flat above a bakery, Peckham: £2,100 a month" },
+      { id: "stratford-lower", what: "Lower ground flat, Stratford: £1,890 a month" },
+      { id: "thu-eve", what: "Thursday 6pm, Thursday, in person" },
+    ],
+  };
+  const r = await talk(two, "open", async () => '{"text":"Stratford-Lower is quiet, Peckham-bakery has a balcony, and thu-eve suits me. Peckham itself is lovely.","suggest":[]}');
+  assert.equal(r.text, "Lower ground flat is quiet, Flat above a bakery has a balcony, and Thursday 6pm suits me. Peckham itself is lovely.");
+});
