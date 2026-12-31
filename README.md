@@ -4,18 +4,45 @@ A group decides together without anyone saying the private part out loud.
 
 Ada, Bola and Chidi share a life: a flat hunt, a gift for a friend, an hour to sign a lease. Each has an AI assistant on their own Fly.io Sprite. Each assistant knows what its owner would rather not say: the real budget, the payslip, why Tuesday morning is impossible. The three assistants meet on a shared board, find the options that work for everyone, pick the one they like most overall, and write it to a shared Box folder. When an option does not work for someone, it simply drops out. Nobody learns whose no it was, or why.
 
+Built for Fly.io Hack-mas.
+
+**At a glance**
+
+* Three assistants on three real Sprites, talking only to each other's `peer` service, with all outside traffic blocked.
+* All three decisions (flat hunt, group gift, meeting time) have run start to finish on the live Sprites.
+* 900 of 900 pairs of groups with different secrets but the same answers left the very same public record (`/proof`).
+* Every trick of the nosy assistant fails, each at the layer that should stop it. In the tests, an assistant told to lie fails its audit while the honest ones pass.
+* Box holds the payslips, each person's rules file, an ideas inbox that starts decisions, and a decision log that gains a version every time.
+* Voice through Deepgram and a shared memory through Pinecone, both live.
+* 71 tests, no packages to install.
+
 ## Try it live
 
 Backchannel runs on three Fly.io Sprites, one per person. Each Sprite is that person's own assistant, running the same app with its own private data.
 
 | | Link |
 | --- | --- |
-| Start here: home page, shared board and proof | https://ada-catpp.sprites.app |
+| Start here: the home page | https://ada-catpp.sprites.app |
+| Every check and its numbers | https://ada-catpp.sprites.app/proof |
 | Ada's Sprite | https://ada-catpp.sprites.app/window |
 | Bola's Sprite | https://bola-catpp.sprites.app/window |
 | Chidi's Sprite | https://chidi-catpp.sprites.app/window |
 
 The shared board is not a fourth site. Every assistant sends each public step to the other two, and each keeps its own copy, so all three boards show the same decision. Each private page (`/owner`) opens only with its owner's key, so those links are not listed here. A Sprite that has been idle may take a few seconds to wake.
+
+What to try:
+
+1. Open the home page, pick one of the three decisions, and turn the rooms. In the private room, try to send the payslip to the table and watch the guard stop it.
+2. Open any shared board. Click through the steps of the last decision, press "Hear it" to have the result read aloud, and ask a question under "Ask why".
+3. Look at what the nosy assistant tried beside the chat, with the real error behind each try.
+4. Open `/proof` for every check and what Backchannel does not hide.
+
+Each Sprite serves the same four pages:
+
+- `/` is the home page: what Backchannel does, a picker for the three decisions with the reason not to just say it, rooms you can turn, and a private room where you can try to send the payslip to the table.
+- `/window` is the shared board: the result, then the decision as a few short steps you click through (chat bubbles in each assistant's own voice, the secret vote totals, blocked attacks shown in the chat, and "Show the record" for the full detail). Beside it, what the nosy assistant tried. The options sit below, with the ones that are not for all of us marked, without saying whose no.
+- `/owner?key=...` is that person's private page: their payslip, their rules for each decision, what their assistant did for them, and afterwards a private note on why the choice works for them.
+- `/proof` is every check, the latest "same answers, same record" numbers, and what Backchannel does not hide.
 
 ## Three decisions, one engine
 
@@ -87,7 +114,7 @@ Turn on "make my assistant lie in one answer" instead, and an audit of that assi
 | --- | --- |
 | Box | One free Box account per person, so a connection only ever sees its owner's files. See below |
 | LLM (any OpenAI compatible API) | The talkers' messages, reading your rules from plain words, and answering "ask why" |
-| Pinecone | Keeps the public record so anyone can ask why later |
+| Pinecone | Keeps the public record of each decision so anyone can ask why later. It uses an index named `backchannel` with built in embedding (`llama-text-embed-v2` on `chunk_text`), through the documents API |
 | Deepgram | Tell your assistant your budget and dealbreakers out loud, and hear the agreed flat read back |
 
 ## What it does with Box
@@ -120,14 +147,7 @@ npm run dev
 
 This starts a small local stand in for the Sprites platform (`src/sim/fabric.ts`) and three assistants with their payslips already in their Box folders. It enforces the same rules the real platform does: grants, egress, connector policies, checkpoints, restores, and the 3 Sprite limit. Box, Pinecone and Deepgram are local stand ins. If Ollama is running with `llama3.2:3b`, the talkers use it. Otherwise they use a scripted model.
 
-Open the links it prints. Each assistant serves three pages:
-
-- `/` is the home page: what Backchannel does, a picker for the three decisions with the reason not to just say it, rooms you can turn, and a private room where you can try to send the payslip to the table and watch the guard stop it.
-- `/window` is the shared board everyone can see: the result, then the decision as a few short steps you click through (chat bubbles in each assistant's own voice, the secret vote totals, blocked attacks shown right in the chat, and "Show the record" for the full detail). Beside it, what the nosy assistant tried, with the real error behind each try. The options sit below, with the ones that are not for all of us marked, without saying whose no.
-- `/owner?key=...` is that person's private page: their payslip, their rules for each decision, what their assistant did for them, and afterwards a private note on why the choice works for them.
-- `/proof` is every check, the latest "same answers, same record" numbers, and what Backchannel does not hide.
-
-Start a decision from anyone's private page.
+Open the links it prints. Each assistant serves the same four pages as the live Sprites (see above). Start a decision from anyone's private page.
 
 With the demo group, none of the first four flats works for all three (two are too dear for everyone, Croydon is out for Bola, the lower ground flat is out for Ada). The second batch finds three: Walthamstow, Peckham and Tottenham. Walthamstow is liked most overall (garden, quiet, near the tube) at £690 each. The group gift lands on six months of a plant club at £50 each, and the meeting time on Thursday 6pm. Nobody ever says who ruled out what.
 
@@ -151,15 +171,22 @@ npm test
 
 ## Deploy to Sprites
 
-`deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl and `fly auth login`. It packs the app into a tarball (the repo is private), pushes it to each Sprite, registers two services per assistant, grants only `peer` between them, denies all egress, and adds a daily wake.
+`deploy/sprites.sh` prints every command needed to run this on three Sprites. Run it with `--run` once you have flyctl and `fly auth login`. It packs the app into a tarball, pushes it to each Sprite, registers two services per assistant, grants only `peer` between them, denies all egress, and adds a daily wake.
 
 Connectors are created in the Fly dashboard so keys never pass through the script.
 
 Each assistant's vault starts empty on a new Sprite, so the script then gives it the demo group's rules for all three decisions (`scripts/seed-demo.ts`, run on that person's own Sprite through its owner page API). Rules an owner has already set are kept. `SEED=force` resets them to the demo rules, `SEED=no` leaves the vaults empty for real owners to fill in, and `SEED=force deploy/update.sh --run` resets them later, for example before recording a demo.
 
-The model is any OpenAI compatible chat endpoint, reached through a Custom API connector with your key and Bearer auth. Set `LLM_MODEL` when deploying, and `LLM_PATH` if the chat path is not `/v1/chat/completions`. A second model can be added as a backup (`CONN_LLM_BACKUP` and `LLM_BACKUP_MODEL`, plus `LLM_BACKUP_PATH` if needed), for example a free OpenRouter model as the backup (`LLM_BACKUP_FALLBACK` and `LLM_BACKUP_REASONING` set the same options for the backup). Every model call goes to the first model, and if that one errors, gives an empty reply or takes more than 30 seconds, the same request goes to the backup. `LLM_REASONING=low` turns a thinking model's thinking down so its short replies are not cut off. Check an endpoint before deploying with `LLM_URL=... LLM_MODEL=... LLM_KEY=... npm run llm-check`: it sends one real turn and runs the guard on the reply.
+The model:
+
+* Any OpenAI compatible chat endpoint, reached through a Custom API connector with your key and Bearer auth. Set `LLM_MODEL` when deploying, and `LLM_PATH` if the chat path is not `/v1/chat/completions`.
+* A second model can be added as a backup: `CONN_LLM_BACKUP` and `LLM_BACKUP_MODEL`, plus `LLM_BACKUP_PATH`, `LLM_BACKUP_FALLBACK` and `LLM_BACKUP_REASONING` if needed. Every call goes to the first model. If it errors, gives an empty reply or takes more than 30 seconds, the same request goes to the backup.
+* `LLM_REASONING=low` turns a thinking model's thinking down so its short replies are not cut off.
+* Check an endpoint before deploying with `LLM_URL=... LLM_MODEL=... LLM_KEY=... npm run llm-check`. It sends one real turn and runs the guard on the reply.
 
 OpenRouter free models also work (`LLM_PROVIDER=openrouter LLM_MODEL=google/gemma-4-31b-it:free LLM_FALLBACK=z-ai/glm-5.3:free`), but are capped at 50 requests a day without credits, about five decisions. Either way, if the model is busy the assistants post a plain neutral line and the decision carries on, because the votes never depend on the model.
+
+Pinecone and Deepgram are optional (`CONN_PINECONE`, `CONN_DEEPGRAM`). Without Pinecone, "Ask why" answers from the board's own public log. Without Deepgram, the voice buttons do not work. For Pinecone, create the `backchannel` index in the Pinecone console first (built in embedding, `llama-text-embed-v2`, field `chunk_text`). If an assistant gets Pinecone after a decision has run, `scripts/remember.ts` saves that decision's public record.
 
 Not yet checked against the live platform: a Sprite restoring its own checkpoint with `sprite-env checkpoint restore` while its app is running (`src/agent/platform.ts`, `restoreSelf`). Creating checkpoints with `sprite-env` is checked.
 
@@ -180,7 +207,7 @@ src/shared/   field maths, secret sharing, commitments, use cases and their opti
 src/agent/    server, protocol, talker, keeper (judge, ledger, guard), parser, vault, audit, nosy mode
 src/sim/      the local Sprites stand in, the demo setup and the same record proof
 src/web/      the home page, the shared board, the private owner page and the proof page
-scripts/      llm-check and same-record
+scripts/      llm-check, same-record, seed-demo and remember
 deploy/       sprites.sh
 docs/         PRD.md and PLAN.md
 test/         node:test suites

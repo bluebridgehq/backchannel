@@ -46,7 +46,7 @@ do_() {
 cd "$(dirname "$0")/.."
 people_csv=$(IFS=,; echo "${PEOPLE[*]}")
 
-say "0. Pack the app (the repo is private, so the Sprites get a tarball instead of a clone)"
+say "0. Pack the app (the Sprites get a tarball instead of a clone)"
 do_ "git archive --format=tar.gz -o /tmp/backchannel.tar.gz HEAD"
 
 say "1. One Sprite per person, named exactly after them (an agent whose hostname differs from its name acts as an audit copy)"
