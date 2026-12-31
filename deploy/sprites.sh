@@ -9,12 +9,14 @@
 #   CONN_LLM        the model: a Custom API connection to any OpenAI compatible chat endpoint
 #                   (its base URL, your key, header auth "Bearer"). Set LLM_MODEL, and LLM_PATH if
 #                   its chat path is not /v1/chat/completions.
-#                   A free OpenRouter model works this way too: base URL https://openrouter.ai,
-#                   LLM_PATH=/api/v1/chat/completions LLM_MODEL=nvidia/nemotron-3.5-super-vl:free
-#                   LLM_FALLBACK=z-ai/glm-5.3:free (tried when the first is busy) and LLM_REASONING=low
-#                   (turns a thinking model's thinking down so its reply is not cut off).
-#   CONN_LLM_BACKUP optional second model, used when the first one errors, is slow or runs out of its
-#                   free daily requests. Same kind of connection. Set LLM_BACKUP_MODEL, and LLM_BACKUP_PATH if needed.
+#                   LLM_FALLBACK names a second OpenRouter model tried when the first is busy, and
+#                   LLM_REASONING=low turns a thinking model's thinking down so its reply is not cut off.
+#   CONN_LLM_BACKUP optional second model, used when the first one errors, is slow or gives an empty
+#                   reply. Same kind of connection. Set LLM_BACKUP_MODEL, and LLM_BACKUP_PATH,
+#                   LLM_BACKUP_FALLBACK and LLM_BACKUP_REASONING if needed. A free OpenRouter backup:
+#                   base URL https://openrouter.ai, LLM_BACKUP_PATH=/api/v1/chat/completions
+#                   LLM_BACKUP_MODEL=nvidia/nemotron-3.5-super-vl:free LLM_BACKUP_FALLBACK=z-ai/glm-5.3:free
+#                   LLM_BACKUP_REASONING=low
 #   CONN_PINECONE, CONN_DEEPGRAM                     optional
 #   CONN_BOX_ada, CONN_BOX_bola, CONN_BOX_chidi      optional, one Box connection per person
 #   BOX_FOLDER_ada, BOX_FOLDER_bola, BOX_FOLDER_chidi, BOX_FOLDER_SHARED   Box folder ids
@@ -61,7 +63,7 @@ for p in "${PEOPLE[@]}"; do
   box_conn="CONN_BOX_$p"; box_folder="BOX_FOLDER_$p"
   envs="--env BC_PLATFORM=sprites --env BC_NAME=$p --env BC_PEOPLE=$people_csv --env BC_OWNER_KEY=$key --env BC_ROLES=\${ROLES:-ada:Nurse,bola:Designer,chidi:PhD_student}"
   envs+=" --env BC_CONN_LLM=\${CONN_LLM:?} --env BC_LLM_PROVIDER=\${LLM_PROVIDER:-custom_api} --env BC_LLM_PATH=\${LLM_PATH:-/v1/chat/completions} --env BC_LLM_MODEL=\${LLM_MODEL:?} --env BC_LLM_FALLBACK=\${LLM_FALLBACK:-} --env BC_LLM_REASONING=\${LLM_REASONING:-}"
-  envs+=" --env BC_CONN_LLM_BACKUP=\${CONN_LLM_BACKUP:-} --env BC_LLM_BACKUP_PROVIDER=\${LLM_BACKUP_PROVIDER:-custom_api} --env BC_LLM_BACKUP_PATH=\${LLM_BACKUP_PATH:-/v1/chat/completions} --env BC_LLM_BACKUP_MODEL=\${LLM_BACKUP_MODEL:-}"
+  envs+=" --env BC_CONN_LLM_BACKUP=\${CONN_LLM_BACKUP:-} --env BC_LLM_BACKUP_PROVIDER=\${LLM_BACKUP_PROVIDER:-custom_api} --env BC_LLM_BACKUP_PATH=\${LLM_BACKUP_PATH:-/v1/chat/completions} --env BC_LLM_BACKUP_MODEL=\${LLM_BACKUP_MODEL:-} --env BC_LLM_BACKUP_FALLBACK=\${LLM_BACKUP_FALLBACK:-} --env BC_LLM_BACKUP_REASONING=\${LLM_BACKUP_REASONING:-}"
   envs+=" --env BC_CONN_PINECONE=\${CONN_PINECONE:-} --env BC_CONN_DEEPGRAM=\${CONN_DEEPGRAM:-}"
   envs+=" --env BC_CONN_BOX=\${$box_conn:-} --env BC_BOX_PRIVATE=\${$box_folder:-} --env BC_BOX_SHARED=\${BOX_FOLDER_SHARED:-}"
   envs+=" --env BC_DATA=/home/sprite/data/$p --env BC_PORT=8080 --env BC_PEER_PORT=8081 --env BC_PEER_INNER=9081"
