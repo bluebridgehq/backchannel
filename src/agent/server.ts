@@ -206,7 +206,9 @@ const httpServer = createServer(async (req, res) => {
       let hits: { fields: Record<string, unknown> }[] = [];
       try {
         hits = await clients.pineconeSearch("memory", q, 6);
-      } catch {}
+      } catch (e) {
+        console.error(`[ask] memory search failed: ${(e as Error).message.slice(0, 200)}`);
+      }
       const events = store.events();
       const st = publicState(events);
       const u = useCase(st.kind);
