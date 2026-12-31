@@ -6,6 +6,7 @@
  * answers. Only fresh random values differ (session ids, salted seals, random vote shares, times).
  */
 import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startFabric, type Fabric } from "./fabric.ts";
@@ -14,7 +15,9 @@ import { fits } from "../agent/judge.ts";
 import { useCase, type Kind } from "../shared/usecases.ts";
 import type { Constraints, Event } from "../shared/types.ts";
 
-export type PairResult = { kind: Kind; table: string; a: Record<string, string>; b: Record<string, string>; same: boolean; diff?: string };
+export type PairResult = { kind: Kind; table: string; a: Record<string, string>; b: Record<string, string>; same: boolean; fa: string; fb: string; diff?: string };
+
+const fp = (x: string) => createHash("sha256").update(x).digest("hex").slice(0, 12);
 
 function rng(seedNo: number) {
   let s = seedNo >>> 0;
@@ -158,6 +161,8 @@ export async function sameRecord(o: { kinds: Kind[]; pairs: number; port: number
           a: Object.fromEntries(PEOPLE.map((p) => [p, label(k, a[p])])),
           b: Object.fromEntries(PEOPLE.map((p) => [p, label(k, b[p])])),
           same: ra === rb,
+          fa: fp(ra),
+          fb: fp(rb),
           ...(ra === rb ? {} : { diff: firstDiff(ra, rb) }),
         };
         results.push(res);
