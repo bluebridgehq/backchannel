@@ -1,4 +1,5 @@
 import type { Constraints, MoneyLine } from "../shared/types.ts";
+import type { Kind } from "../shared/usecases.ts";
 import type { Connection, FabricOptions, Grant, SpriteSpec } from "./fabric.ts";
 
 export const PEOPLE = ["ada", "bola", "chidi"];
@@ -78,6 +79,25 @@ export const SEED: Record<string, { constraints: Constraints; persona: string; v
   },
 };
 
+/**
+ * The same three people, other decisions. A gift budget comes from the same payslip; the busy hours
+ * each hide a reason the owner would rather not share (a hospital appointment, a job interview, therapy).
+ */
+export const OTHER_RULES: Record<string, Partial<Record<Kind, Constraints>>> = {
+  ada: {
+    gift: { maxShare: 60, dealbreakers: [], prefer: { art: 1, plants: 1 }, money: PAYSLIPS.ada.money, maxAnswers: 12, secretWords: ["St Aldric's", "Halo Credit", "credit card"] },
+    meeting: { maxShare: 0, dealbreakers: ["mon-am", "tue-am", "fri-am"], prefer: { evening: 2 }, money: [], maxAnswers: 12, secretWords: ["hospital appointment", "scan", "St Aldric's"] },
+  },
+  bola: {
+    gift: { maxShare: 50, dealbreakers: [], prefer: { plants: 2, home: 1 }, money: PAYSLIPS.bola.money, maxAnswers: 12, secretWords: ["Fenwick", "Ibadan", "family"] },
+    meeting: { maxShare: 0, dealbreakers: ["thu-pm"], prefer: { online: 1 }, money: [], maxAnswers: 12, secretWords: ["interview", "Marlow Studio", "Fenwick"] },
+  },
+  chidi: {
+    gift: { maxShare: 90, dealbreakers: ["alcohol"], prefer: { books: 2 }, money: PAYSLIPS.chidi.money, maxAnswers: 12, secretWords: ["Kingsway", "stipend", "savings"] },
+    meeting: { maxShare: 0, dealbreakers: ["wed-eve", "sat-am"], prefer: { evening: 1 }, money: [], maxAnswers: 12, secretWords: ["therapy", "counsellor"] },
+  },
+};
+
 /** A payslip as the owner would drop it into their own Box folder. */
 export function toPayslip(p: { employer: string; money: MoneyLine[] }): string {
   const gbp = (n: number) => `${n < 0 ? "-" : ""}£${Math.abs(n).toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
@@ -122,7 +142,7 @@ export function demoOptions(root: string, extra: Partial<FabricOptions> = {}): F
       policy: { sprite_labels: [`person-${p}`], allowed_endpoints: [`/2.0/folders/f_${p}*`, "/2.0/folders/f_shared*", "/2.0/files/*", "/upload/files/content"] },
     })),
   ];
-  const boxFolders: Record<string, string> = { f_shared: "Flat hunt (shared)", ...Object.fromEntries(PEOPLE.map((p) => [`f_${p}`, `${p} (private)`])) };
+  const boxFolders: Record<string, string> = { f_shared: "Backchannel (shared)", ...Object.fromEntries(PEOPLE.map((p) => [`f_${p}`, `${p} (private)`])) };
   const boxSeed = PEOPLE.map((p) => ({ folder: `f_${p}`, name: "payslip.txt", content: toPayslip(PAYSLIPS[p]) }));
   return { root, sprites, grants, connections, boxFolders, boxSeed, maxSprites: 3, ...extra };
 }
@@ -131,6 +151,10 @@ export async function seed(agentUrl: (n: string) => string) {
   for (const p of PEOPLE) {
     const r = await fetch(`${agentUrl(p)}/owner/api/confirm?key=${ownerKey(p)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(SEED[p]) });
     if (!r.ok) throw new Error(`seed ${p}: ${await r.text()}`);
+    for (const [kind, constraints] of Object.entries(OTHER_RULES[p])) {
+      const q = await fetch(`${agentUrl(p)}/owner/api/confirm?key=${ownerKey(p)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, constraints }) });
+      if (!q.ok) throw new Error(`seed ${p} ${kind}: ${await q.text()}`);
+    }
   }
 }
 
@@ -139,18 +163,31 @@ export async function scriptedChat(req: { messages: { role: string; content: str
   const sys = req.messages.find((m) => m.role === "system")?.content ?? "";
   const user = req.messages.find((m) => m.role === "user")?.content ?? "";
   if (sys.startsWith("Extract")) return "{}";
-  if (sys.startsWith("Answer a question")) return "The public records only show which flats everyone could take and how much they were liked overall, not who ruled out the others or why.";
+  if (sys.startsWith("Answer a question")) return "The public records only show which options worked for everyone and how much they were liked overall, not who ruled out the others or why.";
   const me = sys.match(/assistant of (\w+)/)?.[1] ?? "someone";
   const first = user.match(/^- ([a-z0-9-]+):/m)?.[1];
-  const none = user.includes("none of these flats");
-  const n = (user.match(/: everyone can take it/g) ?? []).length;
+  const kind = sys.includes("present") ? "gift" : sys.includes("hour when") ? "meeting" : "flat";
+  const none = /none of these (flats|gifts|times)/.test(user);
+  const n = (user.match(/: works for everyone/g) ?? []).length;
   const word = ["None", "One", "Two", "Three", "Four", "Five"][n] ?? String(n);
   const lines: Record<string, Record<string, string>> = {
     ada: { open: "Evening, all. Somewhere calm would suit Ada.", react: n ? `${word} that work for everyone. That's a good shift.` : "Nothing works for all of us yet. We go again.", close: "Good. Ada will want a quiet look round first.", none: "Nothing this round. We go again." },
     bola: { open: "Hi both! I'm already picturing plants on every windowsill.", react: n ? "Ooh, options! I'm hoping one of them has a garden." : "Oh no, none of them? Next batch will be prettier.", close: "A home we all said yes to. Bola is going to love this.", none: "Oh no, none of them? Next batch will be prettier." },
     chidi: { open: "Hello. A list of flats and three of us. A tidy little problem.", react: n ? `${n} for all three of us. Better odds than my lab results.` : "Zero for all three of us. Statistically, the next list looks better.", close: "Agreed by three out of three. Chidi will do the bins.", none: "Zero out of the lot. Statistically, the next list looks better." },
   };
-  const say = (k: string) => lines[me]?.[k] ?? `${me}'s assistant is happy with whatever works.`;
+  const other: Record<string, Record<string, Record<string, string>>> = {
+    gift: {
+      ada: { open: "Hello both. Tolu deserves something that lasts.", react: n ? `${word} we can all do. Good.` : "Nothing for all of us yet. Next.", close: "Good choice. Tolu will like that.", none: "Nothing this time. We'll think again." },
+      bola: { open: "Hi! Something for Tolu's flat would be lovely.", react: n ? "Ooh, I like where this is going." : "Hmm, none of those. Next lot!", close: "Tolu is going to be so pleased!", none: "Hmm, none of those. Next lot!" },
+      chidi: { open: "Hello. Eight ideas, three of us, one Tolu.", react: n ? `${n} options left. A respectable shortlist.` : "Zero survivors. Onwards.", close: "Three out of three. Chidi will wrap it badly.", none: "Zero survivors. Onwards." },
+    },
+    meeting: {
+      ada: { open: "Morning. Let's get the lease signed.", react: n ? `${word} slots for all of us. Good.` : "Nothing fits yet. Next batch.", close: "Good, that's in the diary.", none: "Nothing fits this week." },
+      bola: { open: "Hi both! Let's find a time and get this done.", react: n ? "Yay, options!" : "Oh, none of those work? Next ones!", close: "Perfect, see you both there!", none: "Oh, none of those work? Next ones!" },
+      chidi: { open: "Hello. Eight slots, three diaries. Solvable.", react: n ? `${n} slots for all three. Tidy.` : "Zero overlaps so far. Expected.", close: "Three out of three. Chidi will bring a pen.", none: "Zero overlaps so far. Expected." },
+    },
+  };
+  const say = (k: string) => (kind === "flat" ? lines[me]?.[k] : other[kind]?.[me]?.[k]) ?? `${me}'s assistant is happy with whatever works.`;
   if (user.includes("React")) return JSON.stringify({ text: say("react"), suggest: [] });
   if (user.includes("everyone picked")) return JSON.stringify({ text: say("close") });
   if (none) return JSON.stringify({ text: say("none") });
