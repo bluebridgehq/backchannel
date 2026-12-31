@@ -5,7 +5,7 @@ export type Providers = { llm: string; box: string; pinecone: string; deepgram: 
 
 export type Backup = { id: string; provider: string; path: string; model: string };
 
-export function connFromEnv(env = process.env): { ids: ConnIds; providers: Providers; llmPath: string; model: string; fallback?: string; backup?: Backup } {
+export function connFromEnv(env = process.env): { ids: ConnIds; providers: Providers; llmPath: string; model: string; fallback?: string; reasoning?: string; backup?: Backup } {
   return {
     ids: {
       llm: env.BC_CONN_LLM ?? "conn_llm",
@@ -22,6 +22,7 @@ export function connFromEnv(env = process.env): { ids: ConnIds; providers: Provi
     llmPath: env.BC_LLM_PATH ?? "/v1/chat/completions",
     model: env.BC_LLM_MODEL ?? "llama3.2:3b",
     fallback: env.BC_LLM_FALLBACK || undefined,
+    reasoning: env.BC_LLM_REASONING || undefined,
     backup:
       env.BC_CONN_LLM_BACKUP && env.BC_LLM_BACKUP_MODEL
         ? {
@@ -54,8 +55,12 @@ export function makeClients(pf: Platform, env = process.env) {
     // OpenRouter tries the next model when the first is busy or rate limited.
     if (c.fallback) body.models = [c.model, c.fallback];
     if (opts.json) body.response_format = { type: "json_object" };
+    // A thinking model gets its thinking turned down and extra room, so the reply is not cut off.
+    const first = c.reasoning ? { ...body, reasoning: { effort: c.reasoning, exclude: true }, max_tokens: (body.max_tokens as number) + 600 } : body;
     try {
-      return await ask(c.providers.llm, c.ids.llm, c.llmPath, body);
+      const text = await ask(c.providers.llm, c.ids.llm, c.llmPath, first);
+      if (!text.trim() && c.backup) throw new Error("model gave an empty reply");
+      return text;
     } catch (e) {
       if (!c.backup) throw e;
       const { models: _, ...rest } = body;

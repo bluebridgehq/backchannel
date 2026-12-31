@@ -35,3 +35,14 @@ test("without a backup the main error comes through", async () => {
   const { pf } = fakePlatform({ main: () => new Response("busy", { status: 429 }) });
   await assert.rejects(makeClients(pf, { BC_CONN_LLM: "main", BC_LLM_MODEL: "m" }).chat([{ role: "user", content: "hi" }]), /model 429/);
 });
+
+test("a thinking model gets its thinking turned down, and the backup gets the plain request", async () => {
+  const { pf, calls } = fakePlatform({ main: reply(""), spare: reply("From the spare.") });
+  const text = await makeClients(pf, { ...env, BC_LLM_REASONING: "low", BC_LLM_FALLBACK: "other-free" }).chat([{ role: "user", content: "hi" }], { maxTokens: 140 });
+  assert.equal(text, "From the spare.");
+  assert.deepEqual(calls[0].body.reasoning, { effort: "low", exclude: true });
+  assert.equal(calls[0].body.max_tokens, 740);
+  assert.equal(calls[1].body.reasoning, undefined);
+  assert.equal(calls[1].body.models, undefined);
+  assert.equal(calls[1].body.max_tokens, 140);
+});
