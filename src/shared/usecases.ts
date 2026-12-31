@@ -128,3 +128,76 @@ export const USE_CASES: Record<Kind, UseCase> = {
 };
 
 export const useCase = (k: Kind | undefined): UseCase => USE_CASES[k ?? "flat"] ?? USE_CASES.flat;
+
+const HOUR_PART = (h: number) => (h < 12 ? "am" : h < 17 ? "pm" : "eve");
+const DAY_KEYS = Object.fromEntries(Object.entries(DAYS).map(([k, v]) => [v.toLowerCase(), k]));
+
+/** A time said out loud ("Friday 6pm", "friday evening") as a slot, or null. */
+export function slotFrom(text: string): Listing | null {
+  const t = text.toLowerCase();
+  const day = Object.keys(DAY_KEYS).find((d) => t.includes(d));
+  if (!day) return null;
+  const clock = t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
+  let part = Object.entries(PARTS).find(([, w]) => t.includes(w))?.[0];
+  let time = "";
+  if (clock) {
+    const h = (Number(clock[1]) % 12) + (clock[3] === "pm" ? 12 : 0);
+    part = HOUR_PART(h);
+    time = `${clock[1]}${clock[2] ? ":" + clock[2] : ""}${clock[3]}`;
+  }
+  if (!part) return null;
+  time ||= { am: "10am", pm: "2pm", eve: "6pm" }[part]!;
+  const known = TIMES.find((x) => x.area === `${DAY_KEYS[day]}-${part}`);
+  const where = /online|video|call/.test(t) ? "online" : "in-person";
+  return { ...slot(`${DAY_KEYS[day]}-${part}`, time, known ? (known.features[1] as "online" | "in-person") : where), title: `${DAYS[DAY_KEYS[day]]} ${time}` };
+}
+
+/**
+ * An idea someone saved into the shared Box folder, written the way people write a note:
+ *   Kind: gift / What: A pottery class for two / Cost: £135 / Tags: experience, art
+ * For a flat, Area and Rent (the monthly total); for a meeting, When ("Friday 6pm").
+ */
+export function parseIdea(text: string, fileName = "", people = 3): { kind: Kind; listing: Listing } | null {
+  const field = (...keys: string[]) => {
+    for (const k of keys) {
+      const m = text.match(new RegExp(`^\\s*${k}\\s*[:\\-]\\s*(.+?)\\s*$`, "im"));
+      if (m) return m[1];
+    }
+    return "";
+  };
+  const all = `${fileName}\n${text}`.toLowerCase();
+  const said = field("kind", "type", "for").toLowerCase();
+  const kind: Kind = isKind(said) ? said : /flat|rent|bed|tenancy/.test(said || all) ? "flat" : /meet|time|when|slot|call/.test(said || all) ? "meeting" : "gift";
+  const what = field("what", "idea", "title", "gift", "flat") || text.split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.includes(":")) || "";
+  const tags = field("tags", "features", "has", "what it has")
+    .toLowerCase()
+    .split(/[,;/]+/)
+    .map((x) => x.trim().replace(/\s+/g, "-"))
+    .filter((x) => /^[a-z][a-z-]{1,29}$/.test(x));
+  const id = `idea-${(what || fileName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "x"}`;
+  if (kind === "meeting") {
+    const s = slotFrom(field("when", "time", "slot") || what || all);
+    return s ? { kind, listing: s } : null;
+  }
+  const cost = Number((field("cost", "price", "rent", "total") || "").replace(/[^\d.]/g, ""));
+  if (!what || !(cost > 0)) return null;
+  const area = kind === "flat" ? field("area", "where", "location").toLowerCase().replace(/\s+/g, "-") : tags[0] ?? "other";
+  if (kind === "flat" && !area) return null;
+  return { kind, listing: { id, title: what.replace(/\.$/, "").slice(0, 80), area, rent: Math.round(cost), share: Math.round(cost / people), features: tags.slice(0, 8) } };
+}
+
+/** Section headings a rules file in Box can use, one per use case. */
+export function rulesSections(text: string): Partial<Record<Kind, string>> {
+  const out: Partial<Record<Kind, string>> = {};
+  let cur: Kind | null = null;
+  for (const line of text.split(/\r?\n/)) {
+    const h = line.replace(/^#+\s*/, "").trim().toLowerCase().replace(/:$/, "");
+    const k = KINDS.find((x) => h === USE_CASES[x].title.toLowerCase() || h === x || h === USE_CASES[x].plural);
+    if (k && line.trim().length < 40) {
+      cur = k;
+      continue;
+    }
+    if (cur) out[cur] = `${out[cur] ?? ""}${line}\n`;
+  }
+  return out;
+}
