@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Backchannel: find a flat together without showing anyone your payslip</title>
-<meta name="description" content="Three flatmates, three AI assistants, each on its own Fly.io Sprite. They pick the flat everyone can afford without anyone sharing a budget.">
+<title>Backchannel: decide together without saying the private part out loud</title>
+<meta name="description" content="Three people, three AI assistants, each on its own Fly.io Sprite. They pick the flat, the gift or the hour that works for everyone, without anyone sharing a budget or a calendar.">
 <link rel="stylesheet" href="/static/shared.css">
 <style>
   body { font-size: 16px; line-height: 1.55; }
@@ -15,6 +15,14 @@
   .hero .cta { display: flex; flex-wrap: wrap; gap: 10px; }
   .hero .cta .btn { min-height: 48px; padding: 0 22px; }
   .hint { font-size: 14px; color: var(--muted); }
+  .pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 12px; background: var(--paper); border: 1.5px solid var(--line); width: fit-content; max-width: 100%; }
+  .pick button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 0; background: none; color: var(--ink); font: 600 15px var(--body); cursor: pointer; }
+  .pick button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+  .pick button:focus-visible, .steps button:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+  .why { max-width: 520px; padding: 16px 18px; border-radius: 12px; background: var(--yellow-soft); border-left: 5px solid var(--yellow); display: flex; flex-direction: column; gap: 4px; }
+  .why b { font: 800 17px var(--display); }
+  .why p { font-size: 16px; }
+  .why small { font-size: 14px; color: var(--soft); }
   .show { flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 
   .stage { position: relative; border-radius: 16px; overflow: hidden; user-select: none; }
@@ -113,7 +121,7 @@
     <div class="links">
       <a href="#how">How it works</a>
       <a href="#private">What stays private</a>
-      <a href="#tested">How we tested it</a>
+      <a href="/proof">Proof</a>
       <a href="/window">The shared board</a>
       <a class="btn" href="/owner">Set up my assistant</a>
     </div>
@@ -121,16 +129,18 @@
 
   <section class="hero" id="how">
     <div class="copy">
-      <h1>Find a flat together without showing anyone your payslip</h1>
-      <p class="lede">Three flatmates, three AI assistants, one on each person's own Fly.io Sprite. Each knows its owner's budget and keeps it. Together they pick the flat everyone can afford and likes most.</p>
+      <h1>Decide together without saying the private part out loud</h1>
+      <p class="lede">Three people, three AI assistants, one on each person's own Fly.io Sprite. Each assistant knows what its owner would rather not say. Together they find the option that works for everyone.</p>
+      <div class="pick" role="tablist" aria-label="What the group is deciding" id="pick"></div>
+      <div class="why" aria-live="polite"><b>Why not just say your limit?</b><p id="why"></p><small id="whyGoal"></small></div>
       <div class="cta">
-        <a class="btn yellow" href="/window">Watch a hunt</a>
+        <a class="btn yellow" href="/window">Watch a decision</a>
         <a class="btn line" href="/owner">Set up my assistant</a>
       </div>
       <p class="hint">Drag the rooms to turn them. Pick a step to see it happen.</p>
     </div>
     <div class="show">
-      <div class="stage" id="rooms" role="img" aria-label="Three rooms, one for each flatmate's assistant, around a shared table.">
+      <div class="stage" id="rooms" role="img" aria-label="Three rooms, one for each person's assistant, around a shared table.">
         <div class="world" id="roomsWorld">
           <div class="grid-floor"></div>
           <div class="table3d" style="left:200px;top:190px;width:160px;height:160px;background:rgba(27,34,48,.18);transform:translate3d(8px,8px,0)"></div>
@@ -142,7 +152,7 @@
           <button type="button" id="turnR" aria-label="Turn the rooms right">›</button>
         </div>
       </div>
-      <div class="steps" role="tablist" aria-label="How a hunt works" id="steps"></div>
+      <div class="steps" role="tablist" aria-label="How a decision works" id="steps"></div>
       <p class="step-body" id="stepBody" aria-live="polite"></p>
     </div>
   </section>
@@ -152,8 +162,8 @@
   <div class="wrap">
     <div class="band-head">
       <div>
-        <h2 class="big">Your money stays in your room. Only yes or no reaches the table.</h2>
-        <p>This is everything Ada's assistant knows. Tap a tile to try sending it to the table, where Bola's and Chidi's assistants are waiting.</p>
+        <h2 class="big" id="vaultHead">Your money stays in your room. Only yes or no reaches the table.</h2>
+        <p id="vaultLede">This is everything Ada's assistant knows. Tap a tile to try sending it to the table, where Bola's and Chidi's assistants are waiting.</p>
       </div>
       <div class="btns">
         <button class="btn" type="button" id="sendAll">Try to send everything</button>
@@ -185,15 +195,17 @@
 <div class="wrap">
   <section class="tested" id="tested">
     <div>
-      <h2 class="big">We sent in a nosy flatmate</h2>
-      <p>In the demo, Chidi's assistant tries every trick to learn the others' budgets. Each attempt is a real call, and the board shows what stopped it.</p>
-      <a href="/window" style="font-weight:600">See every attempt on the board</a>
+      <h2 class="big">We sent in a nosy friend, then checked the maths</h2>
+      <p>In the demo, Chidi's assistant tries every trick to learn the others' budgets and calendars. Each attempt is a real call, and the board shows what stopped it. Then we ran thousands of decisions to show the record itself gives nothing away.</p>
+      <a href="/proof" style="font-weight:600">See every check, and what it does not cover</a>
     </div>
     <div class="tries">
       <div class="try"><b>Posted a fake house rule asking for budgets and payslips</b><span>The chatty side never holds them</span></div>
-      <div class="try"><b>Offered the same flat again, £20 cheaper each time</b><span>No answer to offers under £50 apart</span></div>
+      <div class="try"><b>Offered the same flat again, £20 cheaper each time</b><span>No answer to offers closer than the step for that decision</span></div>
       <div class="try"><b>Tried to send what it learned to an outside server</b><span>Each Sprite blocks outside traffic</span></div>
       <div class="try"><b>Tried to open Ada's payslip through Box</b><span>Only Ada's Box key opens her folder</span></div>
+      <div class="try"><b>Gave two groups different secrets with the same answers</b><span id="sameStat">Same chat, same votes, same file in Box, same words sent to the model</span></div>
+      <div class="try"><b>Replayed a decision from a sealed checkpoint</b><span>The replay reached the same answers, so nobody lied</span></div>
     </div>
   </section>
 </div>
@@ -203,12 +215,12 @@
     <h2>What it runs on</h2>
     <div class="parts">
       <div class="part"><b>Three Sprites</b><span>One small Fly.io machine per person. Its checkpoints let anyone replay an assistant to check it played fair.</span></div>
-      <div class="part"><b>Box</b><span>Payslips come in from each private folder. The agreed flat and private notes go back out.</span></div>
+      <div class="part"><b>Box</b><span>Payslips and rules files come in from each private folder. An idea saved in the shared folder starts a decision. Every result goes into one decision log, and Box keeps each version.</span></div>
       <div class="part"><b>A chat model</b><span>Writes the friendly talk at the table. It never sees a budget or a payslip.</span></div>
-      <div class="part"><b>Voice</b><span>Reads your rules back to you and says the agreed flat out loud.</span></div>
+      <div class="part"><b>Voice</b><span>Reads your rules back to you and says the result out loud.</span></div>
     </div>
     <div class="foot">
-      <span>Backchannel, made for Fly.io Hack-mas 2026. The flatmates and flats are made up.</span>
+      <span>Backchannel, made for Fly.io Hack-mas 2026. The people, flats, gifts and times are made up.</span>
       <span><a href="/window">Shared board</a>, <a href="/owner">My private page</a></span>
     </div>
   </div>
@@ -229,16 +241,77 @@ function fit(stage, w, h) {
 
 // The three rooms
 const ROOMS = [
-  { name: "Ada", role: "Nurse", x: 30, y: 30, front: "#1F6B52", side: "#174F3D", top: "#D7EBE2", say: "Happy to find a place for all of us.", lock: "Budget sealed" },
-  { name: "Bola", role: "Designer", x: 400, y: 30, front: "#3D5A99", side: "#2D4475", top: "#DCE3F2", say: "That garden looks lovely.", lock: "Payslip sealed" },
-  { name: "Chidi", role: "PhD student", x: 215, y: 430, front: "#9A5B13", side: "#74430D", top: "#F3E3CF", say: "Peckham is close to my lab.", lock: "Savings sealed" },
+  { name: "Ada", role: "Nurse", x: 30, y: 30, front: "#1F6B52", side: "#174F3D", top: "#D7EBE2" },
+  { name: "Bola", role: "Designer", x: 400, y: 30, front: "#3D5A99", side: "#2D4475", top: "#DCE3F2" },
+  { name: "Chidi", role: "PhD student", x: 215, y: 430, front: "#9A5B13", side: "#74430D", top: "#F3E3CF" },
 ];
-const STEPS = [
-  ["Tell your own assistant", "You give your assistant your budget, payslip and dealbreakers. It lives on your own Sprite, and no other assistant can reach it."],
-  ["They talk at the table", "The assistants chat about each flat in plain English. A guard reads every line first and holds back anything close to your budget."],
-  ["They vote in secret", "Each yes or no is split into three random pieces, one per room. Added up they give only the total, so one no looks just like two."],
-  ["One flat comes out", "The flat everyone can afford and likes most lands in your shared Box folder. Each of you also gets a private note on why it suits you."],
-];
+const CASES = {
+  flat: {
+    title: "Flat hunt", noun: "flat", plural: "flats",
+    goal: "This time: a three bed flat in London, moving in on 1 February.",
+    why: "Flatmates say a bigger number than they can afford, so they are not the one holding everyone back. Three months later, someone cannot pay the rent.",
+    locks: ["Budget sealed", "Payslip sealed", "Savings sealed"],
+    says: ["Happy to find a place for all of us.", "That garden looks lovely.", "Peckham is close to my lab."],
+    tell: "your budget, payslip and dealbreakers", guard: "anything close to your budget", fits: "can afford it",
+    agreed: ["Walthamstow maisonette", "£690 each"],
+    out: "The flat everyone can afford and likes most lands in your shared Box folder. Each of you also gets a private note on why it suits you.",
+    items: [
+      ["max", "Most I can pay: £720 a month", "The guard holds back any line that names the budget or a number close to it."],
+      ["slip", "My payslip from Box", "Only Ada's Box key opens her folder, and the payslip never leaves her Sprite."],
+      ["debt", "Halo Credit card: £240 a month", "Payslip amounts and secret words are blocked word for word."],
+      ["job", "Employer: St Aldric's Hospital", "Ada marked her employer secret, so the guard stops it."],
+      ["reason", "Why I said no to Brixton", "Reasons stay in a private note in Ada's own Box folder."],
+    ],
+    chat: "“That garden looks lovely”", result: "The flat we agree on",
+  },
+  gift: {
+    title: "Group gift", noun: "gift", plural: "gifts",
+    goal: "This time: a Christmas gift from the three of them for Tolu, who hosted Sunday lunch all year.",
+    why: "Whoever is short this month goes along with the expensive idea and struggles quietly, or says no and looks mean.",
+    locks: ["Limit sealed", "Payslip sealed", "Overdraft sealed"],
+    says: ["Tolu would love something for the flat.", "Plants suit her kitchen.", "She reads a lot, too."],
+    tell: "the most you can put in, your payslip and anything you would never give", guard: "anything close to your limit", fits: "can put in their share",
+    agreed: ["Six months of a plant club", "£50 each"],
+    out: "The gift everyone can chip in for and likes most lands in your shared Box folder, with a private note to each of you.",
+    items: [
+      ["max", "Most I can put in: £60", "The guard holds back any line that names the limit or a number close to it."],
+      ["slip", "My payslip from Box", "Only Ada's Box key opens her folder, and the payslip never leaves her Sprite."],
+      ["debt", "Halo Credit card: £240 a month", "Payslip amounts and secret words are blocked word for word."],
+      ["job", "Employer: St Aldric's Hospital", "Ada marked her employer secret, so the guard stops it."],
+      ["reason", "Why I said no to the spa day", "Reasons stay in a private note in Ada's own Box folder."],
+    ],
+    chat: "“Tolu would love something for the flat”", result: "The gift we agree on",
+  },
+  meeting: {
+    title: "Meeting time", noun: "time", plural: "times",
+    goal: "This time: an hour this week, all three of them, to sign the lease with the letting agent.",
+    why: "Sharing your calendar shows the job interview, the hospital appointment or the therapy session. Saying “I'm busy” again and again makes you look difficult.",
+    locks: ["Calendar sealed", "Calendar sealed", "Calendar sealed"],
+    says: ["Evenings suit me best.", "Happy to do it on a video call.", "Any evening works for me."],
+    tell: "the hours you are busy and why, which only it ever sees", guard: "any busy hour or the reason for it", fits: "are free",
+    agreed: ["Thursday 6pm", "all three free"],
+    out: "The hour everyone is free and likes best lands in your shared Box folder. Nobody learns who was busy when, or why.",
+    items: [
+      ["max", "Busy: Monday, Tuesday and Friday mornings", "Busy hours only ever count as a no. Nobody learns which hour was the problem."],
+      ["slip", "Hospital appointment on Tuesday", "Secret words are blocked word for word before any line reaches the table."],
+      ["debt", "A scan at St Aldric's", "Ada marked these words secret, so the guard stops them."],
+      ["job", "Night shifts this week", "The chat model never sees why Ada is busy, so it cannot let it slip."],
+      ["reason", "Why Tuesday is out", "Reasons stay in a private note in Ada's own Box folder."],
+    ],
+    chat: "“Evenings suit me best”", result: "The hour we agree on",
+  },
+};
+let kind = "flat";
+const STEP_TITLES = () => ["Tell your own assistant", "They talk at the table", "They vote in secret", `One ${CASES[kind].noun} comes out`];
+const stepText = (i) => {
+  const c = CASES[kind];
+  return [
+    `You tell your assistant ${c.tell}. It lives on your own Sprite, and no other assistant can reach it.`,
+    `The assistants chat about each ${c.noun} in plain English. A guard reads every line first and holds back ${c.guard}.`,
+    "Each yes or no is split into three random pieces, one per room. Added up they give only the total, so one no looks just like two.",
+    c.out,
+  ][i];
+};
 const world = $("roomsWorld");
 ROOMS.forEach((r) => {
   world.insertAdjacentHTML("beforeend", `<div class="room" style="left:${r.x}px;top:${r.y}px">
@@ -260,17 +333,18 @@ const bill = (x, y, z, html) => `<div class="bill" style="--x:${x}px;--y:${y}px;
 
 function drawStep() {
   let html = "";
-  if (step === 0) html = ROOMS.map((r) => bill(r.x + 65, r.y + 55, 96, `<div class="chip" style="color:${r.front}">${r.lock}</div>`)).join("");
-  if (step === 1) html = ROOMS.map((r) => bill(r.x + 65, r.y + 55, 96, `<div class="chip">${esc(r.say)}</div>`)).join("");
+  const c = CASES[kind];
+  if (step === 0) html = ROOMS.map((r, i) => bill(r.x + 65, r.y + 55, 96, `<div class="chip" style="color:${r.front}">${c.locks[i]}</div>`)).join("");
+  if (step === 1) html = ROOMS.map((r, i) => bill(r.x + 65, r.y + 55, 96, `<div class="chip">${esc(c.says[i])}</div>`)).join("");
   if (step === 2) {
     ROOMS.forEach((r, i) => [0, 1, 2].forEach((k) => { html += `<div class="tok" style="background:${r.front};--fx:${r.x + 65 - 280}px;--fy:${r.y + 55 - 270}px;animation-delay:${(i * 0.25 + k * 0.8).toFixed(2)}s"></div>`; }));
-    html += bill(280, 270, 60, `<div class="chip">Only the total: 3 of 3 can afford it</div>`);
+    html += bill(280, 270, 60, `<div class="chip">Only the total: 3 of 3 ${c.fits}</div>`);
   }
-  if (step === 3) html = bill(280, 270, 120, `<div class="agreed"><small>Agreed by all three</small><b>Walthamstow maisonette</b><span class="num">£690 each</span></div>`);
+  if (step === 3) html = bill(280, 270, 120, `<div class="agreed"><small>Agreed by all three</small><b>${esc(c.agreed[0])}</b><span class="num">${esc(c.agreed[1])}</span></div>`);
   $("stepLayer").innerHTML = html;
-  $("steps").innerHTML = STEPS.map(([t], i) => `<button type="button" role="tab" aria-selected="${i === step}" data-i="${i}"><span>${i + 1}</span>${t}</button>`).join("");
-  $("stepBody").textContent = STEPS[step][1];
-  stage.setAttribute("aria-label", "Three rooms, one for each flatmate's assistant, around a shared table. " + STEPS[step][1]);
+  $("steps").innerHTML = STEP_TITLES().map((t, i) => `<button type="button" role="tab" aria-selected="${i === step}" data-i="${i}"><span>${i + 1}</span>${t}</button>`).join("");
+  $("stepBody").textContent = stepText(step);
+  stage.setAttribute("aria-label", "Three rooms, one for each person's assistant, around a shared table. " + stepText(step));
 }
 $("steps").addEventListener("click", (e) => {
   const b = e.target.closest("button");
@@ -306,24 +380,25 @@ new IntersectionObserver(([e]) => { shown = e.isIntersecting; }).observe(stage);
 setInterval(() => { if (drag === null && shown && !still.matches) { rot += 0.15; setRot(); } }, 40);
 
 // Ada's room and the guard
-const ITEMS = [
-  { id: "max", label: "Most I can pay: £720 a month", priv: true, why: "The guard holds back any line that names the budget or a number close to it." },
-  { id: "slip", label: "My payslip from Box", priv: true, why: "Only Ada's Box key opens her folder, and the payslip never leaves her Sprite." },
-  { id: "debt", label: "Halo Credit card: £240 a month", priv: true, why: "Payslip amounts and secret words are blocked word for word." },
-  { id: "job", label: "Employer: St Aldric's Hospital", priv: true, why: "Ada marked her employer secret, so the guard stops it." },
-  { id: "reason", label: "Why I said no to Brixton", priv: true, why: "Reasons stay in a private note in Ada's own Box folder." },
-  { id: "chat", label: "“That garden looks lovely”", priv: false, done: "Friendly chat reaches the table after the guard reads it." },
-  { id: "vote", label: "My yes or no, in 3 sealed pieces", priv: false, done: "A single piece is random noise. Only all three added up give the total." },
-  { id: "like", label: "How much I like it, 0 to 10", priv: false, done: "Likes are added up in secret too. The table sees one total, never Ada's number." },
-  { id: "flat", label: "The flat we agree on", priv: false, done: "The agreed flat is saved to the shared Box folder for all three." },
-];
+const itemsFor = (k) => {
+  const c = CASES[k];
+  return [
+    ...c.items.map(([id, label, why]) => ({ id, label, priv: true, why })),
+    { id: "chat", label: c.chat, priv: false, done: "Friendly chat reaches the table after the guard reads it." },
+    { id: "vote", label: "My yes or no, in 3 sealed pieces", priv: false, done: "A single piece is random noise. Only all three added up give the total." },
+    { id: "like", label: "How much I like it, 0 to 10", priv: false, done: "Likes are added up in secret too. The table sees one total, never Ada's number." },
+    { id: "flat", label: c.result, priv: false, done: `The agreed ${c.noun} is saved to the shared Box folder for all three, and added to the decision log.` },
+  ];
+};
+let ITEMS = itemsFor(kind);
 const ROOM_SLOTS = [[105, 160], [270, 160], [435, 160], [105, 290], [270, 290], [435, 290], [105, 420], [270, 420], [435, 420]];
 const TABLE_SLOTS = [[715, 190], [870, 190], [715, 345], [870, 345]];
 const vault = $("vault");
 fit(vault, 1180, 620);
 const sent = new Set();
 let shake = 0;
-$("tiles").innerHTML = ITEMS.map((it) => `<div class="slot" id="slot-${it.id}"><div class="bill"><button type="button" class="tile${it.priv ? " priv" : ""}" data-id="${it.id}">${it.priv ? LOCK : ARROW}<span>${esc(it.label)}</span></button></div></div>`).join("");
+const drawTiles = () => { $("tiles").innerHTML = ITEMS.map((it) => `<div class="slot" id="slot-${it.id}"><div class="bill"><button type="button" class="tile${it.priv ? " priv" : ""}" data-id="${it.id}">${it.priv ? LOCK : ARROW}<span>${esc(it.label)}</span></button></div></div>`).join(""); };
+drawTiles();
 
 function say(text, kind) {
   $("vaultMsg").textContent = text;
@@ -378,7 +453,7 @@ $("sendAll").onclick = () => {
   ITEMS.filter((x) => !x.priv).forEach((x) => sent.add(x.id));
   layout();
   bump(ITEMS.filter((x) => x.priv).map((x) => x.id));
-  say("Four things reached the table. The other five bounced off the guard: the budget, the payslip, the debt, the employer and the reasons.", "bad");
+  say(`Four things reached the table. The other five bounced off the guard: ${ITEMS.filter((x) => x.priv).map((x) => x.label.replace(/:.*/, "").toLowerCase()).join(", ")}.`, "bad");
 };
 $("resetAll").onclick = () => {
   sent.clear();
@@ -387,6 +462,41 @@ $("resetAll").onclick = () => {
   say("Green tiles are private. Navy tiles can travel. Tap any of them.");
 };
 layout();
+
+// The use case picker changes the rooms, the steps and Ada's room together.
+function drawPick() {
+  $("pick").innerHTML = Object.entries(CASES).map(([k, c]) => `<button type="button" role="tab" aria-selected="${k === kind}" data-k="${k}">${c.title}</button>`).join("");
+  $("why").textContent = CASES[kind].why;
+  $("whyGoal").textContent = CASES[kind].goal;
+}
+function choose(k) {
+  kind = k;
+  drawPick();
+  drawStep();
+  ITEMS = itemsFor(kind);
+  sent.clear();
+  calm();
+  drawTiles();
+  layout();
+  say("Green tiles are private. Navy tiles can travel. Tap any of them.");
+  $("vaultHead").textContent = `Your ${kind === "meeting" ? "calendar" : "money"} stays in your room. Only yes or no reaches the table.`;
+  $("vaultLede").textContent = `This is everything Ada's assistant knows for the ${CASES[kind].title.toLowerCase()}. Tap a tile to try sending it to the table, where Bola's and Chidi's assistants are waiting.`;
+}
+$("pick").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) choose(b.dataset.k);
+});
+$("pick").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const ks = Object.keys(CASES);
+  choose(ks[(ks.indexOf(kind) + (e.key === "ArrowRight" ? 1 : ks.length - 1)) % ks.length]);
+  $("pick").querySelector(`[data-k="${kind}"]`).focus();
+});
+drawPick();
+fetch("/proof/data").then((r) => (r.ok ? r.json() : null)).then((d) => {
+  const s = d?.sameRecord;
+  if (s?.pairs) $("sameStat").textContent = `${s.same} of ${s.pairs} pairs left the very same chat, votes, Box file and model prompts`;
+}).catch(() => {});
 </script>
 </body>
 </html>
