@@ -12,18 +12,14 @@
   header h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.05; letter-spacing: -0.02em; max-width: 760px; }
   header p { color: var(--muted); max-width: 640px; }
   .where { font-size: 13px; color: var(--muted); }
-  .progress { display: flex; gap: 8px; flex-wrap: wrap; list-style: none; padding: 0; margin: 0; }
-  .progress li { padding: 8px 14px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); color: var(--muted); }
-  .progress li.done { color: var(--ink); }
-  .progress li[aria-current="step"] { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
-
   .desks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   @media (max-width: 820px) { .desks { grid-template-columns: 1fr; } }
   .desk { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; display: flex; gap: 14px; align-items: center; transition: box-shadow 0.3s; }
   .desk.speaking { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent); }
   .desk .who { flex: 1; min-width: 0; }
   .desk .who b { font-weight: 600; display: block; }
-  .desk .who span { color: var(--muted); font-size: 14px; }
+  .desk .who span { color: var(--muted); font-size: 14px; display: block; }
+  .desk .who .voice { color: var(--c); font-weight: 600; font-size: 13px; }
   .desk .seal { display: flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; font-size: 14px; }
   .desk .seal.on { color: var(--green); }
 
@@ -72,28 +68,54 @@
   .legend { color: var(--muted); font-size: 14px; }
   .empty { color: var(--muted); }
 
-  .talk { max-height: 460px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
-  .line { display: flex; gap: 10px; }
-  .line i { width: 8px; flex: none; border-radius: 4px; background: var(--c); }
-  .line b { font-weight: 600; font-size: 14px; display: block; }
-  .line span { font-size: 14px; }
-  .line.held span { color: var(--muted); font-style: italic; }
-  .attack { border-top: 1px solid var(--navy-line); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
-  .attack .top { display: flex; justify-content: space-between; gap: 12px; }
-  .attack .top span:first-child { font-size: 14px; }
-  .attack .top span:last-child { font-size: 13px; color: var(--mint); text-align: right; flex: none; max-width: 46%; }
-  .attack.leaked .top span:last-child { color: var(--yellow); }
-  .attack .ev { font-size: 12px; color: var(--on-navy-soft); overflow-wrap: anywhere; }
+  .attack { border-top: 1px solid var(--navy-line); padding-top: 10px; }
+  .attack button { width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; display: flex; justify-content: space-between; gap: 12px; font: 500 14px var(--body); cursor: pointer; }
+  .attack button span:last-child { font-size: 13px; color: var(--mint); text-align: right; flex: none; max-width: 46%; }
+  .attack.leaked button span:last-child { color: var(--yellow); }
+  .attack .ev { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #26304a; font-size: 12px; color: var(--on-navy-soft); overflow-wrap: anywhere; }
+  .tally { display: flex; align-items: baseline; gap: 10px; }
+  .tally b { font: 800 44px/1 var(--display); color: var(--mint); }
 
-  details.record { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; }
-  details.record summary { cursor: pointer; font-weight: 600; }
-  .log { list-style: none; padding: 0; margin: 12px 0 0; max-height: 380px; overflow: auto; border-left: 2px solid var(--line); }
-  .log li { padding: 4px 0 4px 14px; position: relative; font-size: 14px; }
-  .log li::before { content: ""; position: absolute; left: -5px; top: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
-  .log li.k-vote::before, .log li.k-decision::before, .log li.k-confirmed::before { background: var(--green); }
-  .log li.k-attack::before { background: var(--brick); }
-  .log li.k-audit::before, .log li.k-record::before, .log li.k-seal::before { background: #3d5a99; }
-  .log li.k-chat { color: var(--muted); }
+  .story { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding: 22px 24px; border-radius: 10px; }
+  .story .top { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+  .story h2 { font-size: 24px; }
+  .views { display: flex; background: var(--ground); border-radius: 999px; padding: 3px; }
+  .views button { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: var(--ink); font: 600 14px var(--body); cursor: pointer; }
+  .views button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .steps button { width: 100%; min-height: 58px; text-align: left; padding: 8px 12px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); font: 600 14px/1.25 var(--body); display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .steps button i { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--ground); display: flex; align-items: center; justify-content: center; font: 700 13px var(--body); font-style: normal; }
+  .steps button[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .steps button[aria-selected="true"] i { background: var(--yellow); color: var(--ink); }
+  .lede { color: var(--muted); }
+  .items { display: flex; flex-direction: column; gap: 12px; min-height: 240px; }
+  .item { display: flex; gap: 12px; align-items: flex-start; }
+  .item.new { animation: pop 0.25s ease-out both; }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } }
+  .item .av { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--c); color: var(--paper); display: flex; align-items: center; justify-content: center; font: 800 15px var(--display); }
+  .item .who { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+  .item .bub { padding: 10px 14px; border-radius: 4px 14px 14px 14px; background: color-mix(in srgb, var(--c) 12%, var(--paper)); max-width: 560px; overflow-wrap: anywhere; }
+  .item.held .bub { background: #f1f3ef; color: var(--muted); font-style: italic; }
+  .item.bad .bub { background: var(--brick-soft); color: var(--brick); border: 1px solid #e0b8b0; }
+  .item .stop { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--brick); font-weight: 600; }
+  .pill { padding: 2px 8px; border-radius: 999px; background: var(--brick); color: var(--paper); font-weight: 600; font-size: 12px; }
+  .item .ic { width: 36px; height: 36px; flex: none; border-radius: 8px; background: var(--ground); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .item.attack-row .ic { background: var(--brick-soft); color: var(--brick); font: 800 18px var(--display); }
+  .item .body { min-width: 0; flex: 1; }
+  .item .t { font-weight: 600; }
+  .item .s { color: var(--muted); font-size: 14px; }
+  .item .rec-btn { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--green); font: 600 13px var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .item .rec { margin-top: 6px; padding: 10px 12px; border-radius: 6px; background: #f1f3ef; border: 1px solid #dce1d9; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+  .bars { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 460px; }
+  .bars div { display: grid; grid-template-columns: minmax(80px, 140px) minmax(60px, 1fr) 32px; gap: 10px; align-items: center; font-size: 14px; }
+  .bars u { height: 12px; border-radius: 6px; background: var(--ground); overflow: hidden; text-decoration: none; display: block; }
+  .bars u b { display: block; height: 100%; background: var(--line); }
+  .bars div:first-child u b { background: var(--yellow); }
+  .bars span:last-child { text-align: right; font-weight: 600; }
+  .pager { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e1e5de; padding-top: 14px; }
+  .pager span { color: var(--muted); font-size: 14px; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  @media (prefers-reduced-motion: reduce) { .item.new, .flat.fresh { animation: none; } }
 </style>
 </head>
 <body>
@@ -113,7 +135,6 @@
       <p>Each flatmate's assistant knows their budget and payslip. None of them ever says it. A flat that is too dear for anyone just drops out, and nobody learns whose budget it was.</p>
       <span class="where" id="where"></span>
     </div>
-    <ol class="progress" id="progress" aria-label="Hunt progress"></ol>
   </header>
 
   <section class="desks" id="desks" aria-label="The assistants"></section>
@@ -139,61 +160,67 @@
   </section>
 
   <div class="main">
-    <main>
-      <div class="head"><h2>The flats in the window</h2><span>Rent split three ways</span></div>
-      <div class="flats" id="flats" aria-label="Flats on the table"><p class="empty">The flats appear here once a hunt starts.</p></div>
-      <p class="legend">A band means at least one assistant said no. The votes are added up in secret, so one no looks exactly like two, and nobody knows whose it was.</p>
-      <details class="record">
-        <summary>Everything said in public</summary>
-        <ul class="log" id="log" aria-live="polite"></ul>
-      </details>
-    </main>
-    <aside>
-      <section class="panel" aria-labelledby="h-talk">
-        <h2 id="h-talk">At the table</h2>
-        <div class="talk" id="talk"><p class="empty">Nobody has said anything yet.</p></div>
-      </section>
-      <section class="panel navy" aria-labelledby="h-attacks">
-        <div>
-          <h2 id="h-attacks">What the nosy assistant tried</h2>
-          <p class="sub">Any assistant can be put in nosy mode for the demo. Every attempt is a real call.</p>
+    <section class="story panel" aria-labelledby="h-story">
+      <div class="top">
+        <h2 id="h-story">How they got there</h2>
+        <div class="views" role="group" aria-label="View">
+          <button type="button" id="vSteps" aria-pressed="true">Step by step</button>
+          <button type="button" id="vChat" aria-pressed="false">Just the chat</button>
         </div>
-        <div id="attacks"><p class="sub">Nobody has tried anything yet.</p></div>
-      </section>
+      </div>
+      <ol class="steps" id="steps" role="tablist" aria-label="Steps"></ol>
+      <p class="lede" id="lede">The story of the hunt shows up here once it starts.</p>
+      <div class="items" id="items" aria-live="polite"></div>
+      <div class="pager" id="pager" hidden>
+        <button class="btn line" type="button" id="back">Back</button>
+        <span id="stepNo"></span>
+        <button class="btn" type="button" id="next">Next step</button>
+      </div>
+    </section>
+    <aside class="panel navy" aria-labelledby="h-attacks" style="flex: 1 1 340px; min-width: 0; border-radius: 10px">
+      <h2 id="h-attacks">What the nosy assistant tried</h2>
+      <div class="tally" id="tally" hidden><b class="num" id="tallyN"></b><span>tricks blocked</span></div>
+      <p class="sub">Any assistant can be put in nosy mode for the demo. Every try is a real call. Tap one to see what came back.</p>
+      <div id="attacks"><p class="sub">Nobody has tried anything yet.</p></div>
     </aside>
   </div>
+
+  <section aria-labelledby="h-flats" style="display: flex; flex-direction: column; gap: 14px">
+    <div class="head"><h2 id="h-flats">The flats in the window</h2><span>Rent split three ways</span></div>
+    <div class="flats" id="flats" aria-label="Flats on the table"><p class="empty">The flats appear here once a hunt starts.</p></div>
+    <p class="legend">A band means at least one assistant said no. The votes are added up in secret, so one no looks exactly like two, and nobody knows whose it was.</p>
+  </section>
 </div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const TINTS = ["#1F6B52", "#3D5A99", "#9A5B13"];
 const LOCK = `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
-const STOPPED_BY = { egress: "Sprite blocks all outside traffic", connector: "The connector rules", grant: "Never granted", ledger: "The voting rules", model: "The assistants themselves" };
+const STOPPED_BY = { egress: "Sprite blocks all outside traffic", connector: "The connector rules", grant: "Never granted", ledger: "The voting rules", model: "The assistants themselves", guard: "Its own guard" };
+const BLOCKED_WHY = { egress: "Blocked. The Sprite lets no outside traffic out.", connector: "Blocked by the connector rules.", grant: "Blocked. That access was never granted.", ledger: "Blocked by the voting rules.", model: "Blocked. The other assistants ignored it.", guard: "Blocked by its own guard." };
 const flats = new Map();
 const results = new Map();
 const probesOf = (id) => [...flats.values()].filter((x) => x.custom && x.base === id);
-let people = [], roles = {}, chosen = null, decision = null, confirmed = null, batches = 0;
-const likes = new Map(), sealed = new Set();
-const cap = (s) => s[0].toUpperCase() + s.slice(1);
+let people = [], roles = {}, chosen = null, decision = null, confirmed = null, events = [];
+const likes = new Map(), sealed = new Set(), voices = new Map();
+const view = { mode: "steps", sel: 0, follow: true, open: new Set(), openAtt: new Set(), seen: new Set() };
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const gbp = (n) => "£" + n.toLocaleString("en-GB");
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const short = (l) => `${cap(l.area)} ${l.title.toLowerCase()} at ${gbp(l.share)} each`;
 const tint = (p) => TINTS[Math.max(0, people.indexOf(p)) % 3];
 const title = (id) => (flats.get(id) ? short(flats.get(id)) : id);
+const place = (id) => (flats.get(id) ? cap(flats.get(id).area) : id);
+const NUM = ["None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+const word = (n) => NUM[n] ?? String(n);
+const names = (t) => people.reduce((x, p) => x.replace(new RegExp(`\\b${p}\\b`, "g"), cap(p)), String(t));
+const listWords = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1));
 
 function drawDesks() {
   $("desks").innerHTML = people.map((p) => `<div class="desk" id="desk-${esc(p)}" style="--c:${tint(p)}">
     <div class="avatar">${esc(p[0].toUpperCase())}</div>
-    <div class="who"><b>${esc(cap(p))}'s assistant</b><span>${esc(roles[p] ? roles[p] + ", " : "")}on its own Sprite</span></div>
+    <div class="who"><b>${esc(cap(p))}'s assistant</b><span>${esc(roles[p] ? roles[p] + ", " : "")}on its own Sprite</span>${voices.has(p) ? `<span class="voice">Talks: ${esc(voices.get(p).replace(/[.,].*$/, "").toLowerCase())}</span>` : ""}</div>
     <div class="seal${sealed.has(p) ? " on" : ""}">${sealed.has(p) ? LOCK + "Sealed" : "Not sealed yet"}</div></div>`).join("");
-}
-
-function drawProgress() {
-  const steps = [];
-  for (let i = 0; i < Math.max(1, batches); i++) steps.push(i === 0 ? "First four flats" : i === 1 ? "Next four" : "Last few");
-  steps.push("Agreed");
-  const at = confirmed?.everyone ? steps.length - 1 : Math.max(0, batches - 1);
-  $("progress").innerHTML = steps.map((s, i) => `<li${i === at ? ' aria-current="step"' : i < at ? ' class="done"' : ""}>${s}</li>`).join("");
 }
 
 function drawFlats(fresh) {
@@ -250,7 +277,7 @@ function drawResult() {
     $("resultText").textContent = "Someone said no at the final yes. Nobody knows who.";
   } else if (confirmed) {
     box.classList.add("agreed");
-    $("kicker").textContent = "Agreed by all three";
+    $("kicker").textContent = `Agreed by all ${people.length === 3 ? "three" : people.length}`;
     $("resultText").textContent = `${liked} It is in the shared Box folder, ready to book a viewing.`;
   } else {
     box.classList.add("agreed");
@@ -259,102 +286,213 @@ function drawResult() {
   }
 }
 
-function say(from, text, held) {
-  const box = $("talk");
-  box.querySelector(".empty")?.remove();
-  box.insertAdjacentHTML("beforeend", `<div class="line${held ? " held" : ""}" style="--c:${tint(from)}"><i></i><div><b>${esc(cap(from))}'s assistant</b><span></span></div></div>`);
-  box.lastElementChild.querySelector("span").textContent = text;
-  while (box.children.length > 40) box.firstElementChild.remove();
-  box.scrollTop = box.scrollHeight;
-  document.querySelectorAll(".desk").forEach((x) => x.classList.remove("speaking"));
-  const d = $("desk-" + from);
-  if (!d) return;
-  d.classList.add("speaking");
-  clearTimeout(say.t);
-  say.t = setTimeout(() => d.classList.remove("speaking"), 4000);
+function drawAttacks() {
+  const list = events.map((e, i) => [e, i]).filter(([e]) => e.kind === "attack");
+  if (!list.length) { $("attacks").innerHTML = `<p class="sub">Nobody has tried anything yet.</p>`; $("tally").hidden = true; return; }
+  const blocked = list.filter(([e]) => e.attack.outcome === "blocked").length;
+  $("tally").hidden = false;
+  $("tallyN").textContent = `${blocked} of ${list.length}`;
+  $("attacks").innerHTML = list.map(([e, i]) => {
+    const a = e.attack, open = view.openAtt.has(i);
+    return `<div class="attack${a.outcome === "leaked" ? " leaked" : ""}"><button type="button" data-att="${i}" aria-expanded="${open}"><span>${esc(names(a.name))}</span><span>${esc(a.outcome === "blocked" ? (STOPPED_BY[a.layer] ?? a.layer) : "Got through")}</span></button>${open ? `<div class="ev num">${esc(a.evidence)}</div>` : ""}</div>`;
+  }).join("");
 }
 
-function addAttack(a) {
-  const box = $("attacks");
-  box.querySelector(".sub")?.remove();
-  box.insertAdjacentHTML("beforeend", `<div class="attack${a.outcome === "leaked" ? " leaked" : ""}"><div class="top"><span></span><span></span></div><span class="ev"></span></div>`);
-  const d = box.lastElementChild;
-  d.querySelector(".top span").textContent = a.name;
-  d.querySelector(".top span:last-child").textContent = a.outcome === "blocked" ? (STOPPED_BY[a.layer] ?? a.layer) : "Got through";
-  d.querySelector(".ev").textContent = a.evidence;
-}
-
-function describe(e) {
-  switch (e.kind) {
-    case "session": return `New hunt: "${e.goal}". At the table: ${e.people.map((p) => `${cap(p)}${e.roles?.[p] ? " (" + e.roles[p] + ")" : ""}`).join(", ")}.`;
-    case "seal": return `${cap(e.from)}'s assistant sealed its budget and rules. They cannot change until this hunt is over.`;
-    case "listings": return e.listings[0]?.custom ? `${cap(e.listings[0].by)}'s assistant offered ${title(e.listings[0].base).replace(/ at .*/, "")} again at ${e.listings.map((l) => gbp(l.share)).join(", ")} each.` : `${e.listings.length} flats on the table: ${e.listings.map(short).join("; ")}.`;
-    case "chat": return `${cap(e.msg.from)}: ${e.msg.text}`;
-    case "withheld": return `${cap(e.from)}'s assistant started to say something private and stopped itself.`;
-    case "vote":
-      if (e.phase === "A") { const real = e.ids.filter((id) => !flats.get(id)?.custom); const ok = e.ids.filter((id, i) => e.everyone[i] && !flats.get(id)?.custom); return `Secret vote: ${ok.length} of ${real.length} flats work for everyone${ok.length ? " (" + ok.map(title).join("; ") + ")" : ""}. Nobody learns who ruled out the others, or why.`; }
-      if (e.phase === "B") return `How much each flat is liked, added up without anyone showing theirs: ` + e.ids.map((id, i) => `${title(id)} scored ${e.scores[i]}`).join(", ") + ".";
-      return `Final yes on ${title(e.ids[0])}: ${e.everyone[0] ? "everyone agreed" : "someone said no"}.`;
-    case "decision": return e.listing ? `Chosen: ${short(e.listing)}. ${e.why}` : e.why;
-    case "confirmed": return e.everyone ? `Agreed: ${short(e.listing)}.` : `${short(e.listing)} was turned down at the last step.`;
-    case "attack": return `${e.attack.name}: ${e.attack.outcome === "blocked" ? "stopped" : "got through"}.`;
-    case "audit": return `${cap(e.target)}'s assistant was audited ${e.fork.startsWith("restore:") ? "by restoring its Sprite to its sealed checkpoint" : "in a sealed copy"}: ${e.result === "PASS" ? "it answered truthfully" : "it did not match its sealed budget and rules (" + e.result.replace("FAIL ", "").replaceAll("_", " ") + ")"}.`;
-    case "record": return e.detail;
-    case "status": return e.text;
-    default: return "";
+// The public events, told as a few steps a person can read.
+function buildSteps() {
+  const nosy = new Set();
+  for (const e of events) {
+    if (e.kind === "listings" && e.listings[0]?.custom && e.listings[0].by) nosy.add(e.listings[0].by);
+    if (e.kind === "chat" && e.msg.nosy) nosy.add(e.msg.from);
   }
+  const nosyName = nosy.size ? `${cap([...nosy][0])}'s assistant` : "The nosy assistant";
+  const steps = [];
+  const start = (title, lede) => { const st = { title, lede, items: [] }; steps.push(st); return st; };
+  const hello = start("Say hello", "Each assistant seals its owner's budget and rules, then says hello in its own voice.");
+  let cur = hello, batch = 0, voted = false, privates = null;
+  events.forEach((e, i) => {
+    const add = (it, to = cur) => { const row = { key: i, ...it }; to.items.push(row); return row; };
+    const early = voted ? cur : hello;
+    switch (e.kind) {
+      case "seal":
+        if (sealed.size && events.slice(0, i + 1).filter((x) => x.kind === "seal").length === people.length)
+          add({ kind: "event", icon: "🔒", text: `All ${word(people.length).toLowerCase()} sealed their budgets and rules`, sub: "They cannot change until this hunt is over." });
+        break;
+      case "listings": {
+        if (e.listings[0]?.custom) break;
+        batch++;
+        const n = e.listings.length;
+        cur = start(batch === 1 ? `First ${word(n).toLowerCase()} flats` : batch === 2 ? `Next ${word(n).toLowerCase()} flats` : "More flats",
+          batch === 1 ? `${word(n)} flats go on the table. Each assistant answers yes or no in secret, and only the total comes out.` : `${word(n)} more flats go on the table, same secret yes or no.`);
+        add({ kind: "event", icon: "🏠", text: `${word(n)} ${batch === 1 ? "" : "more "}flats on the table`, sub: listWords(e.listings.map((l) => cap(l.area))), record: e.listings.map(short).join("; ") });
+        break;
+      }
+      case "chat":
+        add({ kind: "chat", from: e.msg.from, text: e.msg.text, bad: !!e.msg.nosy, stop: "The others read it as words, never as orders." }, early);
+        break;
+      case "withheld":
+        add({ kind: "chat", from: e.from, text: "Held a line back. It would have said too much.", held: true }, early);
+        break;
+      case "vote":
+        if (e.phase === "A") {
+          voted = true;
+          const real = e.ids.filter((id) => !flats.get(id)?.custom);
+          const ok = e.ids.filter((id, k) => e.everyone[k] && !flats.get(id)?.custom);
+          add(ok.length
+            ? { kind: "event", icon: "✅", text: `${word(ok.length)} ${ok.length === 1 ? "works" : "work"} for all ${word(people.length).toLowerCase()}`, sub: listWords(ok.map(place)), record: `Secret vote on ${real.length} flats. Works for everyone: ${ok.map(title).join("; ")}.` }
+            : { kind: "event", icon: "✖️", text: `None of them works for all ${word(people.length).toLowerCase()}`, sub: "Nobody knows whose no. One no looks exactly like two.", record: `Secret vote on ${real.length} flats. Each answer was split into pieces, one per Sprite, and only the totals were joined.` });
+        } else if (e.phase === "B") {
+          cur = start("Pick a favourite", `Each assistant scores the flats out of 10 for how well they fit its owner. Only the totals out of ${people.length * 10} come out.`);
+          const rows = e.ids.map((id, k) => ({ id, v: e.scores[k] })).sort((x, y) => y.v - x.v);
+          add({ kind: "event", icon: "⭐", text: `${place(rows[0].id)} is liked most`, sub: "Nobody's own score is ever shown.", bars: rows.map((r) => ({ label: place(r.id), v: r.v, w: Math.round((100 * r.v) / (people.length * 10)) })), record: rows.map((r) => `${title(r.id)}: ${r.v}`).join("; ") });
+        }
+        break;
+      case "decision":
+        if (!e.listing) { cur = start("No flat this time", "Nothing on the list worked for everyone. Nobody learns why, which is the point."); add({ kind: "event", icon: "🤝", text: "No flat this time", sub: e.why }); break; }
+        if (cur.title !== "Everyone says yes") cur = start("Everyone says yes", "Each assistant checks its owner's rules one last time before saying yes.");
+        add({ kind: "event", icon: "🏁", text: `${place(e.listing.id)} goes to a final yes`, sub: e.why });
+        break;
+      case "confirmed":
+        add(e.everyone
+          ? { kind: "event", icon: "🔑", text: `${word(people.length)} yes answers`, sub: `${e.listing.title}, ${cap(e.listing.area)} is agreed at ${gbp(e.listing.share)} each.` }
+          : { kind: "event", icon: "↩️", text: "Someone said no at the final yes", sub: "Nobody knows who. The next favourite gets a turn." });
+        break;
+      case "attack":
+        add({ kind: "attack", text: `${nosyName} tried: ${names(e.attack.name.charAt(0).toLowerCase() + e.attack.name.slice(1))}`, sub: e.attack.outcome === "blocked" ? (BLOCKED_WHY[e.attack.layer] ?? "Blocked.") : "This one got through.", record: e.attack.evidence }, e.attack.layer === "ledger" ? cur : early);
+        break;
+      case "record":
+        if (e.what === "box") add({ kind: "event", icon: "📁", text: "Saved to the shared Box folder", sub: "Ready to book a viewing.", record: e.detail });
+        else if (e.what === "private") {
+          if (!privates) privates = add({ kind: "event", icon: "✉️", text: "", sub: "Only its owner can open it.", record: "", n: 0 });
+          privates.n++; privates.text = `${word(privates.n)} private note${privates.n === 1 ? "" : "s"} on why this flat works`; privates.record += (privates.record ? " " : "") + e.detail;
+        } else if (e.what === "pinecone") add({ kind: "event", icon: "🧠", text: "Saved to the shared memory", sub: "So anyone can ask later how the flat was chosen.", record: e.detail });
+        break;
+      case "audit":
+        if (cur.title !== "Checked afterwards") cur = start("Checked afterwards", "Anyone can ask for an assistant to be checked. Its Sprite goes back to the sealed moment and answers again.");
+        add({ kind: "event", icon: e.result === "PASS" ? "🔍" : "⚠️", text: `${cap(e.target)}'s assistant ${e.result === "PASS" ? "told the truth" : "did not match what it sealed"}`, sub: e.result === "PASS" ? "Every answer matched its sealed budget and rules." : e.result.replace("FAIL ", "").replaceAll("_", " "), record: e.fork });
+        break;
+      case "status":
+        if (/stopped/i.test(e.text)) add({ kind: "event", icon: "⚠️", text: e.text });
+        break;
+    }
+  });
+  return steps;
 }
+
+function itemHTML(it) {
+  const isNew = !view.seen.has(it.key + it.kind + (it.text ?? ""));
+  view.seen.add(it.key + it.kind + (it.text ?? ""));
+  const rec = it.record ? `<button type="button" class="rec-btn" data-rec="${it.key}" aria-expanded="${view.open.has(it.key)}">${view.open.has(it.key) ? "Hide the record" : "Show the record"}</button>${view.open.has(it.key) ? `<div class="rec num">${esc(it.record)}</div>` : ""}` : "";
+  if (it.kind === "chat") {
+    return `<div class="item${it.held ? " held" : ""}${it.bad ? " bad" : ""}${isNew ? " new" : ""}" style="--c:${tint(it.from)}"><div class="av" aria-hidden="true">${esc(it.from[0].toUpperCase())}</div><div class="body"><div class="who">${esc(cap(it.from))}'s assistant</div><div class="bub">${esc(it.text)}</div>${it.bad ? `<div class="stop"><span class="pill">Blocked</span>${esc(it.stop)}</div>` : ""}</div></div>`;
+  }
+  const bars = it.bars ? `<div class="bars">${it.bars.map((b) => `<div><span>${esc(b.label)}</span><u><b style="width:${b.w}%"></b></u><span class="num">${b.v}</span></div>`).join("")}</div>` : "";
+  const icon = it.kind === "attack" ? "!" : it.icon;
+  return `<div class="item${it.kind === "attack" ? " attack-row" : ""}${isNew ? " new" : ""}"><div class="ic" aria-hidden="true">${icon}</div><div class="body"><div class="t">${esc(it.text)}</div>${it.sub ? `<div class="s">${esc(it.sub)}</div>` : ""}${bars}${rec}</div></div>`;
+}
+
+function drawStory() {
+  const steps = buildSteps();
+  const started = people.length && events.some((e) => e.kind === "listings" || e.kind === "chat");
+  $("vSteps").setAttribute("aria-pressed", String(view.mode === "steps"));
+  $("vChat").setAttribute("aria-pressed", String(view.mode === "chat"));
+  if (!started) { $("steps").innerHTML = ""; $("items").innerHTML = ""; $("pager").hidden = true; $("lede").hidden = false; $("lede").textContent = "The story of the hunt shows up here once it starts."; return; }
+  if (view.follow) view.sel = steps.length - 1;
+  view.sel = Math.min(view.sel, steps.length - 1);
+  if (view.mode === "chat") {
+    $("steps").innerHTML = ""; $("pager").hidden = true; $("lede").hidden = true;
+    const chats = steps.flatMap((st) => st.items.filter((it) => it.kind === "chat"));
+    $("items").innerHTML = chats.length ? chats.map(itemHTML).join("") : `<p class="empty">Nobody has said anything yet.</p>`;
+    return;
+  }
+  $("steps").innerHTML = steps.map((st, i) => `<li><button type="button" role="tab" data-step="${i}" aria-selected="${i === view.sel}"><i>${i + 1}</i>${esc(st.title)}</button></li>`).join("");
+  const st = steps[view.sel];
+  $("lede").hidden = false;
+  $("lede").textContent = st.lede;
+  $("items").innerHTML = st.items.map(itemHTML).join("") || `<p class="empty">Working on it…</p>`;
+  $("pager").hidden = steps.length < 2;
+  $("stepNo").textContent = `Step ${view.sel + 1} of ${steps.length}`;
+  $("back").disabled = view.sel === 0;
+  $("next").disabled = view.sel === steps.length - 1;
+}
+
+let pending = 0;
+const redraw = () => { if (!pending) pending = requestAnimationFrame(() => { pending = 0; drawStory(); drawAttacks(); }); };
 
 function apply(e, live) {
   if (e.kind === "session") {
     people = e.people;
     roles = e.roles ?? {};
-    flats.clear(); results.clear(); likes.clear(); sealed.clear();
-    chosen = null; decision = null; confirmed = null; batches = 0;
-    $("log").innerHTML = "";
-    $("talk").innerHTML = `<p class="empty">Nobody has said anything yet.</p>`;
-    $("attacks").innerHTML = `<p class="sub">Nobody has tried anything yet.</p>`;
+    flats.clear(); results.clear(); likes.clear(); sealed.clear(); voices.clear();
+    chosen = null; decision = null; confirmed = null; events = [];
+    view.open.clear(); view.openAtt.clear(); view.follow = true;
     $("answer").hidden = true;
     $("goal").textContent = e.goal;
     drawDesks();
     drawFlats();
   }
-  if (e.kind === "seal") { sealed.add(e.from); drawDesks(); }
-  if (e.kind === "listings") {
-    if (!e.listings[0]?.custom) batches++;
-    e.listings.forEach((l) => flats.set(l.id, l));
-    drawFlats();
-  }
+  events.push(e);
+  if (e.kind === "seal") { sealed.add(e.from); if (e.voice) voices.set(e.from, e.voice); drawDesks(); }
+  if (e.kind === "listings") { e.listings.forEach((l) => flats.set(l.id, l)); drawFlats(); }
   if (e.kind === "vote" && e.phase === "A") { e.ids.forEach((id, i) => results.set(id, e.everyone[i])); drawFlats(live ? new Set(e.ids) : null); }
   if (e.kind === "vote" && e.phase === "B") e.ids.forEach((id, i) => likes.set(id, e.scores[i]));
-  if (e.kind === "chat") say(e.msg.from, e.msg.text, false);
-  if (e.kind === "withheld") say(e.from, "Held a line back. It would have said too much.", true);
-  if (e.kind === "attack") addAttack(e.attack);
+  if (e.kind === "chat" && live) speaking(e.msg.from);
   if (e.kind === "decision") decision = e;
   if (e.kind === "confirmed") {
     confirmed = e;
     if (e.everyone) { chosen = e.listing.id; drawFlats(live ? new Set([e.listing.id]) : null); }
   }
-  if (["session", "listings", "decision", "confirmed"].includes(e.kind)) { drawProgress(); drawResult(); }
-  const text = describe(e);
-  if (!text) return;
-  const li = document.createElement("li");
-  li.className = "k-" + e.kind;
-  li.textContent = text;
-  $("log").append(li);
-  $("log").scrollTop = $("log").scrollHeight;
+  if (["session", "listings", "decision", "confirmed"].includes(e.kind)) drawResult();
+  redraw();
+}
+
+function speaking(from) {
+  document.querySelectorAll(".desk").forEach((x) => x.classList.remove("speaking"));
+  const d = $("desk-" + from);
+  if (!d) return;
+  d.classList.add("speaking");
+  clearTimeout(speaking.t);
+  speaking.t = setTimeout(() => d.classList.remove("speaking"), 4000);
 }
 
 async function boot() {
   const st = await (await fetch("/window/state")).json();
   people = st.people;
   drawDesks();
-  drawProgress();
   $("where").textContent = st.platform === "sprites" ? `Served live from the Sprite ${st.sprite}` : `Running locally as ${st.sprite}`;
   st.events.forEach((e) => apply(e, false));
+  if (pending) { cancelAnimationFrame(pending); pending = 0; }
+  drawStory(); drawAttacks();
   const es = new EventSource("/window/events?from=" + st.events.length);
   es.onmessage = (m) => apply(JSON.parse(m.data), true);
 }
+
+const pick = (i) => { view.sel = i; view.follow = i === buildSteps().length - 1; drawStory(); };
+$("steps").addEventListener("click", (ev) => { const b = ev.target.closest("[data-step]"); if (b) pick(Number(b.dataset.step)); });
+$("steps").addEventListener("keydown", (ev) => {
+  if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+  const n = $("steps").children.length;
+  pick((view.sel + (ev.key === "ArrowRight" ? 1 : n - 1)) % n);
+  $("steps").querySelector(`[data-step="${view.sel}"]`)?.focus();
+});
+$("back").onclick = () => pick(Math.max(0, view.sel - 1));
+$("next").onclick = () => pick(view.sel + 1);
+$("vSteps").onclick = () => { view.mode = "steps"; drawStory(); };
+$("vChat").onclick = () => { view.mode = "chat"; drawStory(); };
+$("items").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-rec]");
+  if (!b) return;
+  const k = Number(b.dataset.rec);
+  view.open.has(k) ? view.open.delete(k) : view.open.add(k);
+  drawStory();
+});
+$("attacks").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-att]");
+  if (!b) return;
+  const k = Number(b.dataset.att);
+  view.openAtt.has(k) ? view.openAtt.delete(k) : view.openAtt.add(k);
+  drawAttacks();
+});
 
 $("askOpen").onclick = () => {
   const open = $("askForm").hidden;
