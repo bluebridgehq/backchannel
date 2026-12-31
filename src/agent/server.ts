@@ -241,6 +241,13 @@ const httpServer = createServer(async (req, res) => {
         if (pf.kind === "local" && v.constraints) await pf.checkpoint(`before-edit-${Date.now().toString(36)}`).catch(() => undefined);
         const k = kindOf(b.kind);
         const c = b.constraints;
+        // The description and voice are public. Checking them here, once, means no hunt ever has to drop
+        // them because of a secret, which would itself say something about the secret.
+        const persona = b.persona ?? v.persona;
+        const voice = b.voice ?? v.voice ?? "";
+        const all = [...KINDS.filter((x) => x !== k).map((x) => rulesFor(v, x)), c].filter((x): x is Constraints => !!x);
+        const clash = all.flatMap((x) => [...check(x, persona).reasons, ...check(x, voice).reasons]);
+        if (clash.length) return send(res, 409, { error: `What you said about yourself is shared with the others, and it mentions something you keep private (${[...new Set(clash)].join("; ")}). Change one of them.` });
         if (k === "flat") vault.update({ constraints: c, persona: b.persona ?? v.persona, voice: b.voice ?? v.voice });
         else vault.update({ rules: { ...v.rules, [k]: c }, persona: b.persona ?? v.persona, voice: b.voice ?? v.voice });
         const u = useCase(k);
