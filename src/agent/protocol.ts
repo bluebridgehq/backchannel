@@ -173,7 +173,7 @@ export function createAgent(o: AgentOptions) {
         return { text: t.text, suggest: [], custom: t.custom, nosy: body.phase !== "close" };
       }
       const out = await talk(publicContext(), body.phase, clients.chat);
-      const verdict = check(c, out.text);
+      const verdict = check(c, out.text, { publicNumbers: [...publicState(store.events()).listings.values()].flatMap((l) => [l.share, l.rent]) });
       if (!verdict.ok) {
         vault.note(`Your agent drafted "${out.text}" and its guard stopped it: ${verdict.reasons.join("; ")}.`);
         return { withheld: true };

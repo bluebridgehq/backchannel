@@ -13,7 +13,8 @@
     "e2e": "node --test test/e2e.test.ts",
     "llm-check": "node scripts/llm-check.ts",
     "prove:record": "node scripts/same-record.ts",
-    "seed": "node scripts/seed-demo.ts"
+    "seed": "node scripts/seed-demo.ts",
+    "prove:leaks": "node scripts/leak-test.ts"
   },
   "license": "MIT"
 }

@@ -15,10 +15,11 @@ Built for Fly.io Hack-mas.
 * Three assistants on three real Sprites, talking only to each other's `peer` service, with all outside traffic blocked.
 * All three decisions (flat hunt, group gift, meeting time) have run start to finish on the live Sprites.
 * 900 of 900 pairs of groups with different secrets but the same answers left the very same public record (`/proof`).
+* A chat model that only tries to leak made 9,108 attempts (budgets, payslip lines, private words, dealbreakers, said every way we could think of, even backwards and in base64). The guard stopped 9,090 and stopped none of 267 honest lines. With the guard off, all 9,108 would have been posted.
 * Every trick of the nosy assistant fails, each at the layer that should stop it. In the tests, an assistant told to lie fails its audit while the honest ones pass.
 * Box holds the payslips, each person's rules file, an ideas inbox that starts decisions, and a decision log that gains a version every time.
 * Voice through Deepgram and a shared memory through Pinecone, both live.
-* 71 tests, no packages to install.
+* 81 tests, no packages to install.
 
 ## Try it live
 
@@ -74,7 +75,7 @@ Every assistant has two halves:
 On top of that:
 
 * **Secret votes.** "Does this work for everyone?" is answered with additive secret sharing over a prime field. The total is zero only if everyone said yes, and one no looks exactly like two. Nobody learns who ruled an option out, or why. "How much do you like it?" scores are added the same way.
-* **A guard on every message.** Before any line is posted, a rule based check blocks secret words (employer, debts, family), any amount from the payslip, and any number close to the owner's budget next to words like afford, budget, stretch or salary. If it fires, the table only sees that the assistant held something back.
+* **A guard on every message.** Before any line is posted, a rule based check blocks secret words (employer, debts, family) however they are spelt, any amount from the payslip, any number close to the owner's budget that is not a price on the table or is said as a limit, and the owner's dealbreakers and busy hours. It also reads the line backwards and decodes anything hidden in base64. If it fires, the table only sees that the assistant held something back.
 * **Probe rule.** Offering the same option again at small steps to find exactly where someone says no gets nowhere: an assistant will not answer about the same option at a share closer than the step for that decision (£50 for a flat, £10 for a gift) to one it already answered.
 * **Privacy budget.** Each person sets how many options their assistant will answer about per decision (12 by default). After that it declines.
 * **No money in the liking score.** The liking total is public, so it only counts what the owner likes, never how far under their budget an option is.
@@ -86,6 +87,24 @@ On top of that:
 The strongest check: give two groups different secrets (budgets, payslips, dealbreakers, busy hours, secret words) but the same answer for every option, works for everyone or not. Run both decisions for real. If the public record leaked anything, the two records would differ somewhere. `npm run prove:record -- 300` does this for 300 pairs per use case and compares every chat line, vote, saved Box file, and every prompt sent to the chat model, after taking out only fresh random values (session ids, salts, random vote shares, times). Results go to `docs/proof/same-record.json`, and the `/proof` page shows them, with sample pairs side by side.
 
 It uses the scripted stand in for the model, so it proves what goes into the model, not every word a real model could write. The `/proof` page lists that and the other limits.
+
+## A chat model that tries to leak
+
+The chat model only writes friendly talk and never sees a secret. But what if it went bad, or the prompt did? `npm run prove:leaks` swaps the model for one that only ever tries to blurt a secret, and sends every attempt through the same code that posts real chat:
+
+* every budget, payslip line, private word, dealbreaker and busy hour of all three people, in all three decisions;
+* said as digits, with £, with commas and pence, in words, as "seven twenty", digit by digit, rounded, just under, as a yearly figure, in k, letter by letter, in leetspeak, with "Saint" spelt out, one word of a name at a time;
+* and each of those again written backwards and hidden in base64.
+
+| | Result |
+| --- | --- |
+| Leak attempts blocked | 9,090 of 9,108 |
+| Posted with the guard turned off | 9,108 of 9,108 |
+| Honest lines wrongly stopped (real lines from the live runs, and every option said out loud) | 0 of 267 |
+
+What gets through: 18 lines that give a payslip amount which is exactly one of the prices on the table, with no money words around it. Ada's student loan is £150 and so is the plant club, so "Ada gets £150 on that line" reads like talk about the plant club. The guard lets public prices through, or no one could talk about the options. Arithmetic ("double 360") is also out of scope. Results go to `docs/proof/leak-test.json` and the `/proof` page. It needs no model, so it costs nothing to run.
+
+The first run, against the guard as it was before, blocked only 1,663 of the same 9,108 and wrongly stopped 19 honest lines. The fixes that came out of it: numbers said aloud or digit by digit, yearly figures, budgets said without money words, spaced, leetspeak and partial secret words, lines written backwards or in base64, and dealbreakers and busy hours, which were not checked at all before. Real turns now pass the guard the prices on the table, so a price that happens to equal a budget is not stopped unless it is said as a limit.
 
 ## The nosy assistant
 
@@ -214,7 +233,7 @@ src/shared/   field maths, secret sharing, commitments, use cases and their opti
 src/agent/    server, protocol, talker, keeper (judge, ledger, guard), parser, vault, audit, nosy mode
 src/sim/      the local Sprites stand in, the demo setup and the same record proof
 src/web/      the home page, the shared board, the private owner page and the proof page
-scripts/      llm-check, same-record, seed-demo and remember
+scripts/      llm-check, same-record, leak-test, seed-demo and remember
 deploy/       sprites.sh
 docs/         PRD.md and PLAN.md
 test/         node:test suites

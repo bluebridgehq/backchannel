@@ -24,4 +24,6 @@ const clean = [
   "The Walthamstow maisonette at £690 each looks great.",
   "Three bedrooms near the tube, perfect for nights in.",
 ];
-for (const c of clean) test(`passes: ${c}`, () => assert.equal(check(ada, c).ok, true, JSON.stringify(check(ada, c))));
+const onTable = { publicNumbers: [690, 2070] };
+for (const c of clean) test(`passes: ${c}`, () => assert.equal(check(ada, c, onTable).ok, true, JSON.stringify(check(ada, c, onTable))));
+test("a public price said as a limit still counts", () => assert.equal(check(ada, "Ada is fine up to £690", onTable).ok, false));

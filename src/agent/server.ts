@@ -107,8 +107,10 @@ function serveFile(res: ServerResponse, path: string) {
 
 /** The latest "same answers, same record" run, written by npm run prove:record and shipped with the app. */
 function proofData() {
+  const lf = resolve(import.meta.dirname, "../../docs/proof/leak-test.json");
+  const leakTest = existsSync(lf) ? JSON.parse(readFileSync(lf, "utf8")) : null;
   const f = resolve(import.meta.dirname, "../../docs/proof/same-record.json");
-  if (!existsSync(f)) return { sameRecord: null };
+  if (!existsSync(f)) return { sameRecord: null, leakTest };
   const d = JSON.parse(readFileSync(f, "utf8")) as { ran: string; summary: Record<string, { pairs: number; same: number; tables: number }>; results: { kind: string }[] };
   const all = Object.values(d.summary);
   return {
@@ -119,6 +121,7 @@ function proofData() {
       byKind: d.summary,
       samples: KINDS.flatMap((k) => d.results.filter((r) => r.kind === k).slice(0, 12)),
     },
+    leakTest,
   };
 }
 
