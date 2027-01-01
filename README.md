@@ -16,6 +16,18 @@ Built for Fly.io Hack-mas.
 | **Watch it (3 minutes)** | https://youtu.be/bh-q59OGy-M |
 | **Check it** | [Every proof and its numbers](https://ada-catpp.sprites.app/proof) |
 
+## Since the video
+
+The video was recorded on 31 December. Everything below was added after it, and all of it is live:
+
+* **The leak test.** A model built only to leak tried 9,108 times; the guard stopped 9,090 and no honest line. See [Proof](#proof).
+* **Be Ada for one run**, then see your own secrets searched for in everything made public.
+* **Play with two friends**, one private link per seat, each on its own Sprite. The person who opened the game can cancel it.
+* **Replay the latest run** from its saved record when no demo run is left.
+* **Plainer talk.** The assistants speak like people in a group chat, and a reply that copies an earlier line or uses stock words is asked again.
+* **Link previews** for every page, with a seat card for game links, and a layout that fits a phone.
+* **A live check**, `npm run check:live`, that tests the running Sprites from outside. See [Run it](#run-it).
+
 ## What we built
 
 * **Agents of different people deciding together.** Three assistants on three real Sprites talk only to each other's `peer` service, sign every message, and have all outside traffic blocked. There is no central server.
@@ -24,7 +36,7 @@ Built for Fly.io Hack-mas.
 * **A record that gives nothing away.** 900 of 900 pairs of groups with different secrets but the same answers left the very same public record, down to every prompt sent to the model.
 * **Play it yourself.** Be Ada for one run, or take all three seats with two friends, then see your own secrets searched for in everything that was made public.
 * **Box as the group's filing cabinet.** Payslips, rules files, an ideas inbox that starts decisions, and a decision log with full version history. See [What it does with Box](#what-it-does-with-box).
-* **88 tests**, no packages to install, run on every push.
+* **90 tests**, no packages to install, run on every push.
 
 ## Try it
 
@@ -168,7 +180,7 @@ With the demo group the first four flats all fail someone; the second batch find
 npm test
 ```
 
-88 tests, also run by GitHub Actions. The end to end suite starts the whole local platform and checks that the chosen flat really fits every budget, that no secret appears in public or in the talker's prompts, that every nosy attack fails at the right layer, that audits pass the honest and catch the liar, that all three decisions and the Box inbox, rules file and log work, that a small run of the same record proof holds, and that a game with friends keeps each seat's secrets on its own Sprite.
+90 tests, also run by GitHub Actions. The end to end suite starts the whole local platform and checks that the chosen flat really fits every budget, that no secret appears in public or in the talker's prompts, that every nosy attack fails at the right layer, that audits pass the honest and catch the liar, that all three decisions and the Box inbox, rules file and log work, that a small run of the same record proof holds, and that a game with friends keeps each seat's secrets on its own Sprite.
 
 ### For your own group
 
