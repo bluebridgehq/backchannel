@@ -707,9 +707,11 @@ $("game").addEventListener("click", async (e) => {
 });
 $("playBtn").onclick = async () => {
   $("playBtn").disabled = true;
+  $("playBtn").textContent = "Waking the other two Sprites…";
   const r = await fetch("/window/play", { method: "POST", headers: { "x-demo": "1" } }).catch(() => null);
   const d = r ? await r.json().catch(() => ({})) : { error: "Could not reach the Sprite." };
   $("playBtn").disabled = false;
+  $("playBtn").textContent = "Play with two friends";
   if (!r || !r.ok) { $("demoText").innerHTML = `<strong>The game did not start.</strong> ${esc(cap(d.error ?? "something went wrong"))}.`; return; }
   gameStore.set({ id: d.id, links: d.links });
   drawDemo();
