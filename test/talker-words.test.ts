@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildPrompt, echoes, nameOf, tidy, usedWords } from "../src/agent/talker.ts";
+import { buildPrompt, echoes, nameOf, stocky, tidy, usedWords } from "../src/agent/talker.ts";
 import type { PublicContext } from "../src/shared/types.ts";
 
 test("lines lose dashes and doubled articles", () => {
@@ -31,4 +31,12 @@ test("a line that copies an earlier one is spotted, and a new point is not", () 
   assert.equal(echoes("Maisonette by the market has a garden for quiet mornings. Flat above a bakery offers a balcony for fresh air after work.", said), true);
   assert.equal(echoes("The maisonette has a garden for quiet mornings, and the bakery flat a balcony after work.", said), true);
   assert.equal(echoes("Maisonette by the market is two minutes from the tube, handy on a rainy day.", said), false);
+});
+
+test("stock words are spotted as whole words only", () => {
+  assert.equal(stocky("The book bundle feels like a cozy surprise."), true);
+  assert.equal(stocky("Just quiet joy for her reading nook."), true);
+  assert.equal(stocky("Perfect for her tidy flat."), true);
+  assert.equal(stocky("The plant club arrives every four weeks, no setup."), false);
+  assert.equal(stocky("It has a perfectly normal kitchen."), false);
 });
