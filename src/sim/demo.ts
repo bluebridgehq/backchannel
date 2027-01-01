@@ -76,7 +76,7 @@ export const SEED: Record<string, { constraints: Constraints; persona: string; v
       secretWords: ["Kingsway", "stipend", "savings"],
     },
     persona: "A PhD student in chemistry, home a lot, happy to do the bins.",
-    voice: "Precise and a bit nerdy, likes counting things that are not secret.",
+    voice: "Precise and a bit nerdy, sticks to plain facts.",
   },
 };
 

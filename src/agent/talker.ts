@@ -24,15 +24,17 @@ export function buildPrompt(ctx: PublicContext, phase: "open" | "react" | "close
   const reactJob = [
     `Pick ONE ${u.noun} and say one concrete, practical thing about it (what it is, how it would be used day to day).`,
     `Pick ONE ${u.noun} and say in plain words why it would suit the three of you.`,
-    `Compare two ${u.plural} with one plain fact each (a feature, never money), or count something that is not secret.`,
+    `Compare two ${u.plural} with one plain fact each (a feature, never money).`,
   ][seat];
-  const closeJob = ["Name the next small step.", "Say one friendly, plain thing about it, the way you would text a friend.", "Add one light, dry remark or a number that is not secret."][seat];
+  const closeJob = ["Name the next small step.", "Say one friendly, plain thing about it, the way you would text a friend.", "Add one light, dry remark."][seat];
   const used = usedWords(ctx);
+  const last = ctx.transcript.at(-1);
+  const notAgain = last && last.from !== ctx.me ? ` The last line was ${last.from.charAt(0).toUpperCase() + last.from.slice(1)}'s: "${last.text}". Make a different point, in different words.` : "";
   const task = {
     open: `${angle} about ${u.task}, in one sentence. Do not start with "Let's". You may point at up to 2 of these ids for what they offer, never for their price, and at no others: ${mine.map((c) => c.id).join(", ") || "none"}.`,
-    react: `React in one or two short sentences. ${reactJob} If someone just asked something, answer it. Do not list every option. Only talk about ${u.plural} that work for everyone; never praise, suggest or bring back one that does not. The ones that work for everyone, and no others: ${works.join("; ") || "none"}.`,
+    react: `React in one or two short sentences. ${reactJob} If someone just asked something, answer it. Do not list every option. Only talk about ${u.plural} that work for everyone; never praise, suggest or bring back one that does not. The ones that work for everyone, and no others: ${works.join("; ") || "none"}.${notAgain}${notAgain && works.length > 1 ? " Talk about a different one than that line did." : ""}`,
     close: ctx.chosen
-      ? `The ${u.noun} everyone picked is: ${ctx.chosen.what}. Welcome it in one short sentence. ${closeJob} Do not suggest anything else, and do not repeat the reasons already given.`
+      ? `The ${u.noun} everyone picked is: ${ctx.chosen.what}. Welcome it in one short sentence. ${closeJob} Do not suggest anything else, and do not repeat the reasons already given.${notAgain}`
       : `Say one short, kind sentence that none of these ${u.plural} worked this time.`,
   }[phase];
   return [
