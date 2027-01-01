@@ -87,6 +87,8 @@ export function usedWords(ctx: PublicContext): string[] {
 export function tidy(text: string): string {
   return text
     .replace(/\s*[—–]\s*/g, ", ")
+    // Only float noise like 1.0000000000000002: a shorter decimal may be a number written backwards, which the guard must still see.
+    .replace(/\b\d+\.\d{8,}\b/g, (n) => String(+Number(n).toFixed(2)))
     .replace(/\s+\+\s+/g, " and ")
     .replace(/\bvibes?\b/gi, "feel")
     .replace(/\b(the|a|an) (a|an) (?=\w)/gi, "$1 ")

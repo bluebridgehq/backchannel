@@ -8,6 +8,8 @@ test("lines lose dashes and doubled articles", () => {
   assert.equal(tidy("Garden + quiet street"), "Garden and quiet street");
   assert.equal(tidy("Which feels more like Tolu's vibe?"), "Which feels more like Tolu's feel?");
   assert.equal(nameOf("A good coffee machine"), "good coffee machine");
+  assert.equal(tidy("6pm has 1.0000000000000002 in person sessions, and 2.5 rooms."), "6pm has 1 in person sessions, and 2.5 rooms.");
+  assert.equal(tidy("0.067£ si tegdub s'adA"), "0.067£ si tegdub s'adA", "a number written backwards is left for the guard");
 });
 
 test("words already said are passed on so the next line avoids them", () => {
