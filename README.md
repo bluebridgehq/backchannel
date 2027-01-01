@@ -34,7 +34,7 @@ The app runs on three Sprites, one per person: [ada](https://ada-catpp.sprites.a
 4. **Watch an attack.** Under "Decisions on this board", open the one marked "nosy" to see every trick the nosy assistant tried, each with the real error that stopped it.
 5. **Check the claims.** [`/proof`](https://ada-catpp.sprites.app/proof) has every check, its latest numbers and what Backchannel does not protect.
 
-Each run costs about ten model calls, so the board's demo runs are shared by everyone: two every six hours, at least an hour apart, taking the flat hunt, group gift and meeting time in turn. A game with friends uses one of them and gives it back if the seats are not all set within an hour.
+Each run costs about ten model calls, so the board's demo runs are shared by everyone: two every six hours, at least an hour apart, taking the flat hunt, group gift and meeting time in turn. A game with friends uses one of them and gives it back if the seats are not all set within an hour. When none is left, "Replay the latest run" plays the last real run back from its saved record, without calling the model.
 
 | Page | What it is |
 | --- | --- |
