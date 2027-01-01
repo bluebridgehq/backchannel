@@ -171,6 +171,15 @@ export function playGame(o: Options) {
     await Promise.all(o.people.map((p) => tell(p, "gameclose", { id: v.id }).catch(() => undefined)));
   }
 
+  /** The host cancels with its own seat key before the run starts. The demo run goes back to the board. */
+  async function cancel(g: string, k: string) {
+    const v = mine(g, k);
+    if (!v || !isHost) throw Object.assign(new Error("only the person who opened this game can cancel it"), { status: 403 });
+    if (v.started || !open(v)) throw Object.assign(new Error("this game has already started or closed"), { status: 409 });
+    save({ ...v, closed: true });
+    await close(v);
+  }
+
   /** Messages between the Sprites, already checked as signed by `who`. */
   async function peer(route: string, b: Record<string, unknown> | unknown, who: string): Promise<unknown> {
     const m = b as Record<string, unknown>;
@@ -237,6 +246,7 @@ export function playGame(o: Options) {
     create,
     state,
     lock,
+    cancel,
     peer,
     sweep,
     busy,

@@ -22,7 +22,7 @@ Built for Fly.io Hack-mas.
 * **A record that gives nothing away.** 900 of 900 pairs of groups with different secrets but the same answers left the very same public record, down to every prompt sent to the model.
 * **Play it yourself.** Be Ada for one run, or take all three seats with two friends, then see your own secrets searched for in everything that was made public.
 * **Box as the group's filing cabinet.** Payslips, rules files, an ideas inbox that starts decisions, and a decision log with full version history. See [What it does with Box](#what-it-does-with-box).
-* **87 tests**, no packages to install, run on every push.
+* **88 tests**, no packages to install, run on every push.
 
 ## Try it
 
@@ -34,7 +34,7 @@ The app runs on three Sprites, one per person: [ada](https://ada-catpp.sprites.a
 4. **Watch an attack.** Under "Decisions on this board", open the one marked "nosy" to see every trick the nosy assistant tried, each with the real error that stopped it.
 5. **Check the claims.** [`/proof`](https://ada-catpp.sprites.app/proof) has every check, its latest numbers and what Backchannel does not protect.
 
-Each run costs about ten model calls, so the board's demo runs are shared by everyone: two every six hours, at least an hour apart, taking the flat hunt, group gift and meeting time in turn. A game with friends uses one of them and gives it back if the seats are not all set within an hour. When none is left, "Replay the latest run" plays the last real run back from its saved record, without calling the model.
+Each run costs about ten model calls, so the board's demo runs are shared by everyone: two every six hours, at least an hour apart, taking the flat hunt, group gift and meeting time in turn. A game with friends uses one of them and gives it back if you cancel it or the seats are not all set within an hour. When none is left, "Replay the latest run" plays the last real run back from its saved record, without calling the model.
 
 | Page | What it is |
 | --- | --- |
@@ -166,7 +166,7 @@ With the demo group the first four flats all fail someone; the second batch find
 npm test
 ```
 
-87 tests, also run by GitHub Actions. The end to end suite starts the whole local platform and checks that the chosen flat really fits every budget, that no secret appears in public or in the talker's prompts, that every nosy attack fails at the right layer, that audits pass the honest and catch the liar, that all three decisions and the Box inbox, rules file and log work, that a small run of the same record proof holds, and that a game with friends keeps each seat's secrets on its own Sprite.
+88 tests, also run by GitHub Actions. The end to end suite starts the whole local platform and checks that the chosen flat really fits every budget, that no secret appears in public or in the talker's prompts, that every nosy attack fails at the right layer, that audits pass the honest and catch the liar, that all three decisions and the Box inbox, rules file and log work, that a small run of the same record proof holds, and that a game with friends keeps each seat's secrets on its own Sprite.
 
 ### For your own group
 

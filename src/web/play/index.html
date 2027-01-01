@@ -150,7 +150,7 @@ function draw() {
       <ol class="steps">${STEPS.map((x, i) => `<li class="${i < s.step ? "done" : i === s.step ? "now" : ""}"><i></i>${x}</li>`).join("")}</ol>
       <p class="small">Your result shows here when it ends, in about two minutes.</p>
       <a class="btn line wide" href="/window" target="_blank" rel="noopener">Watch the chat on the shared board</a>`;
-  else if (s.closed) html = `<h2>This game closed before all three seats were set.</h2><p class="lead">The demo run went back to the board, and ${esc(cap(s.me))}'s demo rules are unchanged. Anyone can start a new game from Ada's shared board.</p>`;
+  else if (s.closed) html = `<h2>This game was closed before all three seats were set.</h2><p class="lead">The demo run went back to the board, and ${esc(cap(s.me))}'s demo rules are unchanged. Anyone can start a new game from Ada's shared board.</p>`;
   else if (s.locked) html = `<h2>Your seat is locked in. Waiting for the others.</h2><p class="lead">The run starts by itself the moment all three seats are set. Keep this page open to watch it.</p>${seatRows()}<p class="clock">The game closes at ${time(s.expiresAt)} if a seat is not set by then.</p>`;
   else {
     html = form() + seatRows() + `<p class="clock">The game closes at ${time(s.expiresAt)}.</p>`;

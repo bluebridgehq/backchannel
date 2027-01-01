@@ -278,6 +278,11 @@ const httpServer = createServer(async (req, res) => {
       await play.lock(String(b.g ?? ""), String(b.k ?? ""), b.be ?? {});
       return send(res, 200, { ok: true });
     }
+    if (p === "/window/play/cancel" && req.method === "POST") {
+      const b = await body<{ g?: string; k?: string }>(req);
+      await play.cancel(String(b.g ?? ""), String(b.k ?? ""));
+      return send(res, 200, { ok: true });
+    }
     if (p === "/window/play" && req.method === "POST") {
       if (req.headers["x-demo"] !== "1") return send(res, 400, { error: "use the button on the board" });
       return send(res, 201, await play.create(siteOf(req)));

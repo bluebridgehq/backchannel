@@ -52,6 +52,34 @@ test("a game nobody finishes closes after an hour and gives the demo run back", 
   assert.equal(g.state(made.id, k)?.closed, true);
 });
 
+test("the person who opened a game can cancel it before it starts, and the demo run comes back", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "bc-cancel-"));
+  const demo = demoRuns(dir);
+  const told: string[] = [];
+  const g = playGame({
+    name: "ada",
+    people: ["ada", "bola", "chidi"],
+    dir,
+    demo,
+    be: { restore: () => undefined } as never,
+    call: async (to, path) => void told.push(`${to}${path}`),
+    events: () => [],
+    isRunning: () => false,
+    run: async () => null,
+    boxText: () => "",
+    prompts: () => [],
+  });
+  const made = await g.create((p) => `https://${p}.example`);
+  const key = (p: string) => new URL(made.links[p]).searchParams.get("k")!;
+  await assert.rejects(g.cancel(made.id, "wrong"), /only the person who opened/);
+  assert.ok(g.busy());
+  await g.cancel(made.id, key("ada"));
+  assert.ok(!g.busy());
+  assert.equal(demo.status().left, 2, "the demo run is given back");
+  assert.ok(told.includes("bola/peer/gameclose") && told.includes("chidi/peer/gameclose"));
+  await assert.rejects(g.cancel(made.id, key("ada")), /already started or closed/);
+});
+
 let fabric: Fabric;
 let root = "";
 before(async () => {

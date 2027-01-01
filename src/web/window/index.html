@@ -683,12 +683,23 @@ function drawGame(gm) {
       <div class="link">${esc(mine.links[p].replace(/^https?:\/\//, "").replace(/&k=.*/, "&k=…"))}</div>
       <div class="row">${i === 0 ? `<a class="btn" href="${esc(mine.links[p])}" target="_blank" rel="noopener">Open my seat</a>` : `<button class="btn line" type="button" data-copy="${esc(p)}">Copy link</button>${navigator.share ? `<button class="btn line" type="button" data-share="${esc(p)}">Share</button>` : ""}`}</div>
     </div>`).join("")}</div>
-    <p class="note">If not all three seats are set by then, the game closes, the demo run is given back, and the demo rules return.</p>`;
+    <p class="note">If not all three seats are set by then, the game closes, the demo run is given back, and the demo rules return.</p>
+    <div class="row"><button class="btn quiet" type="button" id="gameCancel">Cancel the game</button></div>`;
 }
 $("game").addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   const mine = gameStore.get();
   if (!b || !mine) return;
+  if (b.id === "gameCancel") {
+    b.disabled = true;
+    const k = new URL(Object.values(mine.links)[0]).searchParams.get("k");
+    const r = await fetch("/window/play/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ g: mine.id, k }) }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : { error: "could not reach the Sprite" };
+    if (r?.ok || r?.status === 403 || r?.status === 409) gameStore.set(null);
+    await drawDemo();
+    if (!r?.ok) $("demoText").innerHTML = `<strong>The game was not cancelled.</strong> ${esc(cap(d.error ?? "something went wrong"))}.`;
+    return;
+  }
   const p = b.dataset.copy ?? b.dataset.share;
   const url = mine.links[p];
   if (b.dataset.share) { navigator.share({ title: "Your seat in Backchannel", text: `Take ${cap(p)}'s seat. Set your secrets, and see if any of them leak.`, url }).catch(() => {}); return; }
