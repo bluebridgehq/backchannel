@@ -77,7 +77,11 @@ test("after the vote the model is told, by name, only the options that work for 
   const [sys, user] = buildPrompt(voted, "react");
   assert.match(user.content, /and no others: Maisonette by the market\./);
   assert.doesNotMatch(user.content, /and no others:.*Terrace/);
-  assert.match(sys.content, /never by its id/);
+  assert.match(sys.content, /Ids go only in suggest, not in text/);
+  // The example names a real option, so no "no" word may share its sentence, or a visitor's dealbreaker would look leaked.
+  const example = sys.content.split(/(?<=[.!?])\s+/).find((t) => t.includes('(like "'));
+  assert.ok(example);
+  assert.doesNotMatch(example, /\b(never|not|no|won't|can't|rules? out)\b/i);
 });
 
 test("the three openers get different options and different angles", async () => {

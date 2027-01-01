@@ -115,7 +115,7 @@ function result() {
   const total = Object.values(s.counts).reduce((a, c) => ({ found: a.found + c.found, total: a.total + c.total }), { found: 0, total: 0 });
   const all = s.people.every((p) => s.counts[p]);
   return `<h2>${hit ? "Something of yours turned up in the record" : "Your secrets were nowhere in the record"}</h2>
-    <p class="lead">${x.chosen ? `The table settled on ${esc(x.chosen)}.` : `No ${({ flat: "flat", gift: "gift", meeting: "time" })[s.kind]} worked for all three this time.`} ${x.ruledOut} answers were "does not work for someone". Not who, and not why.</p>
+    <p class="lead">${x.chosen ? `The table settled on ${esc(x.chosen)}.` : `No ${({ flat: "flat", gift: "gift", meeting: "time" })[s.kind]} worked for all three this time.`} ${x.ruledOut === 1 ? "1 answer was" : `${x.ruledOut} answers were`} "does not work for someone". Not who, and not why.</p>
     <p class="big${hit ? " bad" : ""}">${hit} of ${x.secrets.length}<small>of your secrets found</small></p>
     <div class="rows">${x.secrets.map((y) => `<div class="r"><b>${esc(y.secret)}</b><em class="${y.found.length ? "bad" : ""}">${y.found.length ? `Found in ${y.found.length}` : "Not found"}</em>${y.found.length ? `<q>${esc(y.found[0])}</q>` : `<small>Also looked for ${esc(y.also)}</small>`}</div>`).join("")}</div>
     <div class="group">
