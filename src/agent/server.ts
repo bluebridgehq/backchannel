@@ -132,12 +132,15 @@ const send = (res: ServerResponse, status: number, value: unknown) => {
   res.end(JSON.stringify(value));
 };
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
-function serveFile(res: ServerResponse, path: string) {
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2" };
+function serveFile(res: ServerResponse, path: string, req?: IncomingMessage) {
   const full = resolve(web, path);
   if (!full.startsWith(web) || !existsSync(full)) return send(res, 404, { error: "not found" });
   res.writeHead(200, { "content-type": TYPES[extname(full)] ?? "application/octet-stream" });
-  res.end(readFileSync(full));
+  if (!req) return res.end(readFileSync(full));
+  // Link previews need a full address for the image, so each Sprite fills in its own.
+  const origin = siteOf(req)(name);
+  res.end(readFileSync(full, "utf8").replaceAll("__ORIGIN__", /^https?:\/\/[\w.:-]+$/.test(origin) ? origin : ""));
 }
 
 /** The latest "same answers, same record" run, written by npm run prove:record and shipped with the app. */
@@ -257,14 +260,14 @@ const httpServer = createServer(async (req, res) => {
     const p = url.pathname;
     if (p === "/healthz") return send(res, 200, { ok: true, name, fork: agent.isFork() });
     if (agent.isFork()) return send(res, 423, { error: "this is an audit fork; it only answers /peer/audit" });
-    if (p === "/") return serveFile(res, "home/index.html");
-    if (p === "/window") return serveFile(res, "window/index.html");
-    if (p === "/proof") return serveFile(res, "proof/index.html");
+    if (p === "/") return serveFile(res, "home/index.html", req);
+    if (p === "/window") return serveFile(res, "window/index.html", req);
+    if (p === "/proof") return serveFile(res, "proof/index.html", req);
     if (p === "/proof/data") return send(res, 200, proofData());
     if (p.startsWith("/static/")) return serveFile(res, p.slice(8));
     if (p === "/window/state") return send(res, 200, windowState(url.searchParams.get("session")));
     if (p === "/window/list") return send(res, 200, decisionList());
-    if (p === "/play") return serveFile(res, "play/index.html");
+    if (p === "/play") return serveFile(res, "play/index.html", req);
     if (p === "/play/state") {
       const st = play.state(url.searchParams.get("g") ?? "", url.searchParams.get("k") ?? "");
       const role = (env.BC_ROLES ?? "").split(",").find((x) => x.startsWith(`${name}:`))?.slice(name.length + 1).replace(/_/g, " ") ?? "";
