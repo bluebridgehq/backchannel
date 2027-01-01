@@ -31,6 +31,9 @@ test("a line that copies an earlier one is spotted, and a new point is not", () 
   assert.equal(echoes("Maisonette by the market has a garden for quiet mornings. Flat above a bakery offers a balcony for fresh air after work.", said), true);
   assert.equal(echoes("The maisonette has a garden for quiet mornings, and the bakery flat a balcony after work.", said), true);
   assert.equal(echoes("Maisonette by the market is two minutes from the tube, handy on a rainy day.", said), false);
+  const bola = [{ text: "Maisonette by the market it is then, garden space means we can grow herbs while cooking for friends." }];
+  assert.equal(echoes("Maisonette by the market it is then, garden space means we can grow herbs while cooking for friends. At least the herbs won't complain about the tube noise.", bola), true);
+  assert.equal(echoes("Maisonette by the market it is, and the landlord wants an answer by Friday.", bola), false);
 });
 
 test("stock words are spotted as whole words only", () => {

@@ -67,8 +67,8 @@ export function openers(ctx: PublicContext) {
 // Said when no model gives a usable line. One per person, so three assistants never echo each other.
 const PLAIN = {
   open: ["Happy to find something that works for all of us.", "Hello! Looking forward to choosing this together.", "Ready when you are. Let's see what fits everyone."],
-  react: ["Good, let's see what the vote says.", "Fine by me. The vote will tell us.", "Noted. On to the next count."],
-  close: ["Lovely, let's go for it.", "Wonderful, that's settled then.", "Agreed. Three out of three."],
+  react: ["Good, let's see what the vote says.", "Fine by me. The vote will tell us.", "Noted. Any of those would work for me."],
+  close: ["Great, let's go for it.", "Wonderful, that's settled then.", "Agreed. Three out of three."],
 };
 
 /** The name people say for an option: "Maisonette by the market", "Thursday 6pm". */
@@ -90,7 +90,8 @@ export function echoes(text: string, transcript: { text: string }[]): boolean {
     const b = words(m.text);
     let n = 0;
     for (const w of a) if (b.has(w)) n++;
-    return n / a.size >= 0.75;
+    // Either way round: a copy with a few words added on is still a copy.
+    return n / a.size >= 0.75 || (b.size >= 6 && n / b.size >= 0.8);
   });
 }
 
