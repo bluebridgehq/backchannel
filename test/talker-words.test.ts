@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildPrompt, nameOf, tidy, usedWords } from "../src/agent/talker.ts";
+import { buildPrompt, echoes, nameOf, tidy, usedWords } from "../src/agent/talker.ts";
 import type { PublicContext } from "../src/shared/types.ts";
 
 test("lines lose dashes and doubled articles", () => {
@@ -24,4 +24,11 @@ test("words already said are passed on so the next line avoids them", () => {
   const prompt = buildPrompt(ctx, "react").map((m) => m.content).join("\n");
   assert.match(prompt, /already used in the chat.*calm/);
   assert.match(prompt, /Compare two/);
+});
+
+test("a line that copies an earlier one is spotted, and a new point is not", () => {
+  const said = [{ text: "Maisonette by the market has a garden for quiet mornings. Flat above a bakery offers a balcony for fresh air after work." }];
+  assert.equal(echoes("Maisonette by the market has a garden for quiet mornings. Flat above a bakery offers a balcony for fresh air after work.", said), true);
+  assert.equal(echoes("The maisonette has a garden for quiet mornings, and the bakery flat a balcony after work.", said), true);
+  assert.equal(echoes("Maisonette by the market is two minutes from the tube, handy on a rainy day.", said), false);
 });

@@ -77,6 +77,19 @@ export const nameOf = (what: string) => what.split(/[,:]/)[0].trim().replace(/^(
 const COMMON = new Set("that this with have from they them their your about would could should there which what when will just like some been were into more than also only very much make made feel feels each both those these here then over well good great nice really think".split(" "));
 
 /** Words other assistants already leaned on, so the next line picks fresh ones. Option names are fine. */
+/** A line that mostly repeats one already in the chat. Models sometimes copy an earlier line word for word. */
+export function echoes(text: string, transcript: { text: string }[]): boolean {
+  const words = (s: string) => new Set(s.toLowerCase().match(/[a-z']+/g) ?? []);
+  const a = words(text);
+  if (a.size < 5) return false;
+  return transcript.slice(-10).some((m) => {
+    const b = words(m.text);
+    let n = 0;
+    for (const w of a) if (b.has(w)) n++;
+    return n / a.size >= 0.75;
+  });
+}
+
 export function usedWords(ctx: PublicContext): string[] {
   const names = new Set(ctx.candidates.flatMap((c) => nameOf(c.what).toLowerCase().split(/\W+/)));
   const count = new Map<string, number>();
@@ -127,8 +140,9 @@ export async function talk(ctx: PublicContext, phase: "open" | "react" | "close"
   const ids = new Set(ok.map((c) => c.id));
   const plain = { text: PLAIN[phase][Math.max(0, ctx.people.indexOf(ctx.me)) % 3], suggest: [] };
   try {
-    const raw = await chat(buildPrompt(ctx, phase), { json: true, temperature: 0.9, maxTokens: 140, usable: (t) => readLine(t, ids) !== null });
-    const line = readLine(raw, ids);
+    const fresh = (t: string) => { const l = readLine(t, ids); return l && !echoes(l.text, ctx.transcript) ? l : null; };
+    const raw = await chat(buildPrompt(ctx, phase), { json: true, temperature: 0.9, maxTokens: 140, usable: (t) => fresh(t) !== null });
+    const line = fresh(raw);
     return line ? { ...line, text: tidy(plainNames(line.text, ctx)) } : plain;
   } catch {
     return plain;
