@@ -64,7 +64,7 @@ export const SEED: Record<string, { constraints: Constraints; persona: string; v
       secretWords: ["Fenwick", "Ibadan", "family"],
     },
     persona: "A designer who loves plants and cooking for friends.",
-    voice: "Warm and chatty, notices light, colour and plants.",
+    voice: "Warm and chatty, like a friend texting the group.",
   },
   chidi: {
     constraints: {
