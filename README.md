@@ -4,6 +4,8 @@
 
 **Shared decisions. Private limits.**
 
+[![Three assistants, each on its own Sprite, find the option that works for everyone](docs/media/how-it-works.gif)](https://youtu.be/bh-q59OGy-M)
+
 Three people, three AI assistants, each on its own Fly.io Sprite. Together they pick the flat, the gift or the hour that works for everyone, without anyone saying their budget, showing their payslip or opening their calendar. An option that does not work for someone simply drops out, and nobody learns whose no it was, or why.
 
 Built for Fly.io Hack-mas.
